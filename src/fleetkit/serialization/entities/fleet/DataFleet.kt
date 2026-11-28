@@ -283,9 +283,11 @@ object DataFleet {
             if (MagicLookup.getAllFactionIds().contains(data.factionID)) data.factionID
             else null
 
-        val validatedSIC = data.secondInCommandData?.let {
-            DataSecondInCommand.validateSecondInCommandData(data.secondInCommandData, missing, random)
-        }
+        val validatedSIC = if (Global.getSettings().modManager.isModEnabled("second_in_command")) {
+            data.secondInCommandData?.let {
+                DataSecondInCommand.validateSecondInCommandData(data.secondInCommandData, missing, random)
+            }
+        } else null
 
         return data.copy(
             members = validatedMembers,

@@ -33,6 +33,7 @@ object FleetCode : EntityFormat<DataFleet.ParsedFleetData> {
         if (!withPrepend) {
             return output
         } else {
+            // To get the fleet dp, we have to create an entire fleet temporarily. This is to count stats like officer skills and/or commander skills.
             val resolvedFleetData = DataFleet.createCampaignFleetFromData(data, settings = FleetSettings(includeIdleOfficers = false, includeMemKeys = false)).fleetData
 
             val dp = resolvedFleetData.membersListCopy.sumOf { it.deploymentPointsCost.toDouble() }

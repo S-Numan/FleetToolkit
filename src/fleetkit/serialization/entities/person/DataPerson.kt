@@ -119,7 +119,7 @@ object DataPerson {
             tags = person.tags.toSet(),
             rankId = person.rankId ?: Ranks.SPACE_LIEUTENANT,
             postId = person.postId ?: Ranks.POST_OFFICER,
-            personality = person.personalityAPI.id,
+            personality = person.personalityAPI?.id ?: Personalities.STEADY,
             level = person.stats.level,
             skills = person.stats.skillsCopy.associate { it.skill.id to it.level },
             xp = person.stats.xp,

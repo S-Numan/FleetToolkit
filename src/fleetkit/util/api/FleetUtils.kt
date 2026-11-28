@@ -44,12 +44,16 @@ object FleetUtils {
             sourceMods.addAll(PersonUtils.getAllSourceModsFromPerson(it))
         }
 
-        if (data.secondInCommandData != null && Global.getSettings().modManager.isModEnabled("second_in_command")) {
-            data.secondInCommandData.officers.forEach {
-                sourceMods.addAll(PersonUtils.getAllSourceModsFromPerson(it.person))
-                val aptitudeMod = SCSpecStore.getAptitudeSpec(it.aptitudeId)?.modSpec
-                if (aptitudeMod != null)
-                    sourceMods.add(aptitudeMod)
+        if (data.secondInCommandData != null) {
+            val sicModSpec = Global.getSettings().modManager.getModSpec("second_in_command")
+            if(sicModSpec != null) {
+                sourceMods.add(sicModSpec)
+                data.secondInCommandData.officers.forEach {
+                    sourceMods.addAll(PersonUtils.getAllSourceModsFromPerson(it.person))
+                    val aptitudeMod = SCSpecStore.getAptitudeSpec(it.aptitudeId)?.modSpec
+                    if (aptitudeMod != null)
+                        sourceMods.add(aptitudeMod)
+                }
             }
         }
 
