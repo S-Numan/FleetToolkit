@@ -5,6 +5,7 @@ import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.campaign.CampaignFleetAPI
 import com.fs.starfarer.api.campaign.CampaignUIAPI
 import com.fs.starfarer.api.campaign.CoreUITabId
+import com.fs.starfarer.api.campaign.FleetDataAPI
 import com.fs.starfarer.api.campaign.SectorAPI
 import com.fs.starfarer.api.characters.PersonAPI
 import com.fs.starfarer.api.fleet.FleetMemberAPI
@@ -56,6 +57,8 @@ import org.magiclib.util.reflection.UIFinder
 import org.magiclib.util.reflection.boxed.BoxedFleetTab
 import org.magiclib.util.reflection.boxed.BoxedRefitTab
 import java.awt.Color
+import kotlin.math.max
+import kotlin.math.min
 
 internal object ClipboardHotkeyHandlerUtils {
 
@@ -510,6 +513,10 @@ internal object ClipboardHotkeyHandlerUtils {
                     randomizeMemberCosmetics(member, fleetToAddTo)
 
                 fleetToAddTo.addFleetMember(member)
+                if (!uiShowsSubmarketFleet) {
+                    // Player fleet only
+                    addNeededCrewToFleetIfBelowMaxCapacity(fleetToAddTo, member)
+                }
 
                 val shipName = variant.hullSpec.hullName
 
@@ -538,6 +545,10 @@ internal object ClipboardHotkeyHandlerUtils {
                 fleetToAddTo.addFleetMember(member)
                 if (!member.captain.isDefault && !member.captain.isAICore && !uiShowsSubmarketFleet)
                     fleetToAddTo.addOfficer(member.captain)
+                if (!uiShowsSubmarketFleet) {
+                    // Player fleet only
+                    addNeededCrewToFleetIfBelowMaxCapacity(fleetToAddTo, member)
+                }
 
                 val shipName = member.hullSpec.hullName
                 val message = if (uiShowsSubmarketFleet) {
@@ -569,5 +580,17 @@ internal object ClipboardHotkeyHandlerUtils {
         }
 
         missing.reportMissingContentIfAny()
+    }
+
+    private fun addNeededCrewToFleetIfBelowMaxCapacity(
+        fleetToAddTo: FleetDataAPI,
+        member: FleetMemberAPI
+    ) {
+        val cargo = fleetToAddTo.fleet.cargo
+        val fleetNeededCrew = max(0f, fleetToAddTo.minCrew - fleetToAddTo.fleet.cargo.totalCrew)
+        val memberNeededCrew = min(member.minCrew, fleetNeededCrew)
+        val crewToAdd = min(memberNeededCrew.toInt(), cargo.freeCrewSpace)
+        if (crewToAdd > 0)
+            cargo.addCrew(crewToAdd)
     }
 }

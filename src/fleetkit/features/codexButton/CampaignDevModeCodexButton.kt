@@ -13,6 +13,7 @@ import com.fs.starfarer.api.loading.WeaponSpecAPI
 import com.fs.starfarer.api.ui.*
 import com.fs.starfarer.api.util.Misc
 import fleetkit.core.config.FTSettings
+import fleetkit.core.config.FTVariables
 import fleetkit.core.util.DisplayMessage
 import fleetkit.core.util.FTTxt
 import fleetkit.features.hotkeyHandler.ClipboardHotkeyHandlerUtils
@@ -65,83 +66,88 @@ internal class CampaignDevModeCodexButton : EveryFrameScript {
             addToFleetButton = null
         }
 
-        if (//Can this param be added to the fleet
-            param is CommoditySpecAPI ||
-            param is SpecialItemSpecAPI ||
-            param is WeaponSpecAPI ||
-            param is FighterWingSpecAPI ||
-            param is ShipHullSpecAPI ||
-            param is FleetMemberAPI ||
-            param is HullModSpecAPI
-        ) {
-            val pad = 18f
-
-            var exists = false
-            val children = codex.target.childrenCopy2
-            children.forEach { child ->
-                if (child === addToFleetButton) {
-                    exists = true
-                }
+        if (!canBeAddedToFleet(param)) {
+            if (addToFleetButton != null) {
+                codex.removeComponent(addToFleetButton)
+                addToFleetButton = null
             }
-            if (!exists) {
-                addToFleetButton = codex.addButton(
-                    "",
-                    null,
-                    Misc.getButtonTextColor(),
-                    Misc.getDarkPlayerColor(),
-                    Alignment.MID,
-                    CutStyle.NONE,
-                    24f, 24f,
-                    Font.ORBITRON_20
-                ) as ButtonAPI?
+            return
+        }
 
-                addToFleetButton!!.addTooltip(TooltipMakerAPI.TooltipLocation.ABOVE, 400f) { tooltip ->
-                    tooltip.addPara("${FTTxt.txt("hold_ctrl_to_add_blueprint")}\n${FTTxt.txt("hold_alt_or_shift_to_multiply_value_by_10")}", 0f)
-                }
+        val pad = 18f
 
-                addToFleetButton!!.onClick { ->
-                    addCodexParamEntryToFleet(param!!)
-                }
+        var exists = false
+        val children = codex.target.childrenCopy2
+        children.forEach { child ->
+            if (child === addToFleetButton) {
+                exists = true
+            }
+        }
+        if (!exists) {
+            addToFleetButton = codex.addButton(
+                "",
+                null,
+                Misc.getButtonTextColor(),
+                Misc.getDarkPlayerColor(),
+                Alignment.MID,
+                CutStyle.NONE,
+                24f, 24f,
+                Font.ORBITRON_20
+            ) as ButtonAPI?
+
+            addToFleetButton!!.addTooltip(TooltipMakerAPI.TooltipLocation.ABOVE, 400f) { tooltip ->
+                tooltip.addPara("${FTTxt.txt("hold_ctrl_to_add_blueprint")}\n${FTTxt.txt("hold_alt_or_shift_to_multiply_value_by_10")}", 0f)
             }
 
-            if (addToFleetButton == null) {
-                DisplayMessage.showError("addToFleetButton was null when it shouldn't be.")
-                return
+            addToFleetButton!!.onClick { ->
+                addCodexParamEntryToFleet(param!!)
             }
+        }
 
-            val shift = Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT)
-            val alt = Keyboard.isKeyDown(Keyboard.KEY_LMENU) || Keyboard.isKeyDown(Keyboard.KEY_RMENU)
-            val ctrl = Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL)
+        if (addToFleetButton == null) {
+            DisplayMessage.showError("addToFleetButton was null when it shouldn't be.")
+            return
+        }
 
-            val count = when {
-                shift && alt -> 100
-                shift || alt -> 10
-                else -> 1
-            }
+        val shift = Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT)
+        val alt = Keyboard.isKeyDown(Keyboard.KEY_LMENU) || Keyboard.isKeyDown(Keyboard.KEY_RMENU)
+        val ctrl = Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL)
 
+        val count = when {
+            shift && alt -> 100
+            shift || alt -> 10
+            else -> 1
+        }
 
-            val entry: String
+        val entry: String
 
-            if (ctrl && param !is CommoditySpecAPI && param !is SpecialItemSpecAPI)
-                entry = FTTxt.txt("add_blueprint")
-            else if (param is HullModSpecAPI) {
-                if (sector.playerFaction.knowsHullMod((param as HullModSpecAPI).id))
-                    entry = FTTxt.txt("already_known")
-                else
-                    entry = FTTxt.txt("add_to_faction")
-            } else
-                entry = FTTxt.txt("add_count_to_fleet", count)
+        if (ctrl && param !is CommoditySpecAPI && param !is SpecialItemSpecAPI)
+            entry = FTTxt.txt("add_blueprint")
+        else if (param is HullModSpecAPI) {
+            if (sector.playerFaction.knowsHullMod((param as HullModSpecAPI).id))
+                entry = FTTxt.txt("already_known")
+            else
+                entry = FTTxt.txt("add_to_faction")
+        } else
+            entry = FTTxt.txt("add_count_to_fleet", count)
 
-            //val width = Global.getSettings().computeStringWidth(entry, Fonts.ORBITRON_20AA) // Perhaps it's better that the button's width itself does not change, rather only the text within
-            addToFleetButton!!.setWidth(154f)
-            addToFleetButton!!.text = entry
-            addToFleetButton!!.xAlignOffset = codex.width - addToFleetButton!!.width - pad
-            addToFleetButton!!.yAlignOffset = -codex.height + addToFleetButton!!.height + pad
+        //val width = Global.getSettings().computeStringWidth(entry, Fonts.ORBITRON_20AA) // Perhaps it's better that the button's width itself does not change, rather only the text within
+        addToFleetButton!!.setWidth(154f)
+        addToFleetButton!!.text = entry
+        addToFleetButton!!.xAlignOffset = codex.width - addToFleetButton!!.width - pad
+        addToFleetButton!!.yAlignOffset = -codex.height + addToFleetButton!!.height + pad
+    }
 
-
-        } else if (addToFleetButton != null) {
-            codex.removeComponent(addToFleetButton)
-            addToFleetButton = null
+    private fun canBeAddedToFleet(param: Any?): Boolean {
+        return when (param) {
+            is CommoditySpecAPI -> !param.hasTag(FTVariables.NO_COPY_TAG)
+            is SpecialItemSpecAPI -> !param.hasTag(FTVariables.NO_COPY_TAG)
+            is WeaponSpecAPI -> !param.hasTag(FTVariables.NO_COPY_TAG)
+            is FighterWingSpecAPI -> !param.hasTag(FTVariables.NO_COPY_TAG)
+            is ShipHullSpecAPI -> !param.hasTag(FTVariables.NO_COPY_TAG)
+            is HullModSpecAPI -> !param.hasTag(FTVariables.NO_COPY_TAG)
+            is FleetMemberAPI -> !param.variant.hasTag(FTVariables.NO_COPY_TAG) && !param.hullSpec.hasTag(FTVariables.NO_COPY_TAG)
+            else -> false
         }
     }
 
