@@ -38,7 +38,7 @@ object VariantCode : EntityFormat<DataVariant.ParsedVariantData> {
             return output
         } else {
             val readable = "${data.displayName} ${MagicLookup.getHullSpec(data.hullId)?.hullName}"
-            return "$readable ${mods.describe()}\n$output"
+            return "$readable | ${mods.describe()}\n$output"
         }
     }
 

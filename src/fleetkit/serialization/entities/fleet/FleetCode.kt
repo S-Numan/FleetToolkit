@@ -41,7 +41,7 @@ object FleetCode : EntityFormat<DataFleet.ParsedFleetData> {
             val fleetName = data.fleetName ?: "Fleet"
             val readable = FTTxt.txt("fleet_summary", fleetName, dp.toInt(), data.members.size)
 
-            return "$readable ${mods.describe()}\n$output"
+            return "$readable | ${mods.describe()}\n$output"
         }
     }
     fun encode(data: FleetDataAPI, withPrepend: Boolean = true) =

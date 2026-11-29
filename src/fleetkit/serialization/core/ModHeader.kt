@@ -21,13 +21,13 @@ data class ModHeader(
         mods.filterNot { isEnabled(it.id) }
 
     /**
-     * One-line text for the user, same shape as the old format: "(0.98a-RC8) : <prefix>(Mod A) , (Mod B)".
+     * One-line text for the user, same shape as the old format: "v0.98a-RC8 | <prefix>(Mod A) , (Mod B)".
      * Pass FTTxt.txt("mods_used_prefix") as the prefix. Never contains line breaks, because the code goes on the next line.
      */
     fun describe(modsUsedPrefix: String = FTTxt.txt("mods_used_prefix")): String {
-        val sb = StringBuilder("(").append(gameVersion).append(")")
+        val sb = StringBuilder("SS v").append(gameVersion)
         if (mods.isNotEmpty()) {
-            sb.append(" : ").append(modsUsedPrefix)
+            sb.append(" | ").append(modsUsedPrefix)
             sb.append(mods.joinToString(" , ") { "(${it.name})" })
         }
         return sb.toString().replace('\n', ' ').replace('\r', ' ')

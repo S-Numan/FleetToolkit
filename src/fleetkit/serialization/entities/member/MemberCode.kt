@@ -41,9 +41,9 @@ object MemberCode : EntityFormat<DataMember.ParsedMemberData> {
                 FTTxt.txt(
                     "shipReadableWithPerson",
                     shipName,
-                    personName,
                     displayName,
-                    hullName
+                    hullName,
+                    personName
                 )
             } else {
                 FTTxt.txt(
@@ -54,7 +54,7 @@ object MemberCode : EntityFormat<DataMember.ParsedMemberData> {
                 )
             }
 
-            return "$readable ${mods.describe()}\n$output"
+            return "$readable | ${mods.describe()}\n$output"
         }
     }
     fun encode(member: FleetMemberAPI, withPrepend: Boolean = true) =
