@@ -101,14 +101,13 @@ object DataPerson {
                 memKeys[Misc.CAPTAIN_UNREMOVABLE] = true // Then this is a built-in AI core that has had it's level +1'ed
         }
 
-        if (memKeys.containsKey(FTVariables.STORED_OFFICER_TAG)) {
+        if (memKeys.containsKey(FTVariables.STORED_OFFICER_TAG)) { // Remove current state key as this isn't relevant on paste
             memKeys.remove(FTVariables.STORED_OFFICER_TAG)
             memKeys.remove(Misc.CAPTAIN_UNREMOVABLE)
         }
 
-        if (memKeys.containsKey("\$inactive")) {
-            memKeys.remove("\$inactive")
-        }
+        memKeys.remove("\$inactive") // Remove current state key as this isn't relevant on paste
+
 
         memKeys.entries.removeAll { (key, value) ->
             !PrefixedCodec.isPrefixable(value) // || key == "\$inactive" // Should this be uncommented?
