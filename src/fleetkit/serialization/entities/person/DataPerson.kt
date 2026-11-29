@@ -106,6 +106,10 @@ object DataPerson {
             memKeys.remove(Misc.CAPTAIN_UNREMOVABLE)
         }
 
+        if (memKeys.containsKey("\$inactive")) {
+            memKeys.remove("\$inactive")
+        }
+
         memKeys.entries.removeAll { (key, value) ->
             !PrefixedCodec.isPrefixable(value) // || key == "\$inactive" // Should this be uncommented?
         }
