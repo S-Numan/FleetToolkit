@@ -25,7 +25,7 @@ data class ModHeader(
      * Pass FTTxt.txt("mods_used_prefix") as the prefix. Never contains line breaks, because the code goes on the next line.
      */
     fun describe(modsUsedPrefix: String = FTTxt.txt("mods_used_prefix")): String {
-        val sb = StringBuilder("SS v").append(gameVersion)
+        val sb = StringBuilder("v").append(gameVersion)
         if (mods.isNotEmpty()) {
             sb.append(" | ").append(modsUsedPrefix)
             sb.append(mods.joinToString(" , ") { "(${it.name})" })

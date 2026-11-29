@@ -37,7 +37,7 @@ object PersonCode : EntityFormat<DataPerson.ParsedPersonData> {
             return output
         } else {
             val readable = "${data.first}${if (data.last.isNotEmpty()) " " + data.last else ""}" // Add skill count maybe?
-            return "$readable ${mods.describe()}\n$output"
+            return "$readable | ${mods.describe()}\n$output"
         }
     }
 

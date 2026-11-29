@@ -15,6 +15,7 @@
   "enable_cheats_to_use": "You must enable cheats for %s to use this function. See the 'Cheats' console command.",
   "no_valid_data_in_clipboard": "No valid data in clipboard",
   "no_copy_no_copy_tag": "Cannot copy this entity",
+  "no_copy_default_officer": "Cannot copy a default officer",
 
   "copied_interaction_fleet_to_clipboard": "Interaction fleet copied to clipboard as JSON",
   "copied_interaction_fleet_to_clipboard_compressed": "Interaction fleet copied to clipboard",
