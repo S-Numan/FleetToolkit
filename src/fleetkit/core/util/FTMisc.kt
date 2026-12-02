@@ -3,23 +3,28 @@ package fleetkit.core.util
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.campaign.SpecialItemData
 import com.fs.starfarer.api.campaign.comm.IntelInfoPlugin
+import com.fs.starfarer.api.campaign.econ.MarketAPI
 import com.fs.starfarer.api.combat.ShipAPI
 import com.fs.starfarer.api.combat.ShipVariantAPI
 import com.fs.starfarer.api.impl.campaign.HullModItemManager
+import com.fs.starfarer.api.impl.campaign.ids.Tags
 import com.fs.starfarer.api.impl.campaign.intel.BaseIntelPlugin
 import com.fs.starfarer.api.loading.VariantSource
 import com.fs.starfarer.api.loading.WeaponGroupSpec
 import com.fs.starfarer.api.ui.CustomPanelAPI
 import fleetkit.core.config.FTSettings
 import fleetkit.otherMods.starficz.ReflectionUtils.getFieldsMatching
-import fleetkit.serialization.GameModInfo
+import fleetkit.serialization.content.MissingContent
+import fleetkit.serialization.content.ModVersionData
 import fleetkit.util.api.MemberUtils
 import fleetkit.util.api.VariantUtils
 import org.json.JSONObject
 import org.lazywizard.console.overlay.v2.panels.ConsoleOverlayPanel
 import org.lwjgl.opengl.GL11
+import org.magiclib.kotlin.getMaxPermanentMods
 import org.magiclib.kotlin.getOPCost
 import org.magiclib.util.MagicLookup
+import org.magiclib.util.api.getAllSMods
 import org.magiclib.util.api.getEffectiveHullId
 import org.magiclib.util.api.getModules
 import org.magiclib.util.api.getRegularHullMods
@@ -563,88 +568,94 @@ internal object FTMisc {
         return moduleSlots
     }
 
+    private val NO_SMODS: Pair<List<String>, Float> = emptyList<String>() to 0f
+    private fun cannotApplySMods(textKey: String): Pair<List<String>, Float> {
+        DisplayMessage.showMessage(FTTxt.txt(textKey), Color.YELLOW)
+        return NO_SMODS
+    }
+
+    /**
+     * Works out which s-mods [loadout] has that [baseVariant] lacks, and checks they can all be applied.
+     *
+     * If any single requirement fails, a warning is shown and nothing is returned.
+     *
+     * @return the s-mod ids to apply and the bonus XP to grant for them.
+     */
     fun sModHandlerTemp(
         ship: ShipAPI,
         baseVariant: ShipVariantAPI,
-        loadout: ShipVariantAPI
+        loadout: ShipVariantAPI,
+        market: MarketAPI? = null,
     ): Pair<List<String>, Float> {
-        val sector = Global.getSector() ?: return emptyList<String>() to 0f
+        val sector = Global.getSector() ?: return NO_SMODS
+        val coreUI = UIFinder.getCoreUI() ?: return NO_SMODS
+        val settings = Global.getSettings()
+        val baseBuiltIns = baseVariant.hullSpec.builtInMods
 
-        val coreUI = UIFinder.getCoreUI() ?: return emptyList<String>() to 0f
-
-        val playerSPLeft = sector.playerStats.storyPoints
-
-        var maxSMods = MemberUtils.getMaxSMods(ship.mutableStats)
         val currentSMods = (baseVariant.sMods + baseVariant.sModdedBuiltIns).toSet()
         val newSMods = (loadout.sMods + loadout.sModdedBuiltIns).toSet()
-        var sModsToApply = newSMods.filter { it !in currentSMods }
 
-        // Filter out SMods that are sModdedBuiltIns in the loadout, but not a built-in hullmod in the baseVariant. See Mad Rockpiper MIDAS from Roider Union for why this is done. Also, sometimes variant skins have built in hullmods that can be sModded.
-        sModsToApply = sModsToApply.filterNot { it in loadout.sModdedBuiltIns && !baseVariant.hullSpec.builtInMods.contains(it) }
-        if (currentSMods.count { it !in baseVariant.hullSpec.builtInMods } + sModsToApply.count { it !in loadout.hullSpec.builtInMods } > maxSMods) {
-            DisplayMessage.showMessage(FTTxt.txt("cannot_apply_smod_lack_build_in_slots"), Color.YELLOW)
-            return emptyList<String>() to 0f
-        }
-        maxSMods = min(maxSMods, playerSPLeft)
+        // S-Mods that are sModdedBuiltIns in the loadout, but not a built-in hull-mod in the baseVariant cannot be S-Modded.
+        // See Mad Rockpiper MIDAS from Roider Union for why this is done. Also, sometimes variant skins have built in hull-mods that can be sModded.
+        val sModsToApply = newSMods.filter { it !in currentSMods }.filterNot { it in loadout.sModdedBuiltIns && it !in baseBuiltIns}
+        if (sModsToApply.isEmpty()) return NO_SMODS
 
-        if (sModsToApply.size > maxSMods) {
-            DisplayMessage.showMessage(FTTxt.txt("cannot_apply_smod_lack_story_point"), Color.YELLOW)
-            return emptyList<String>() to 0f
+
+        val specs = sModsToApply.map { id ->
+            settings.getHullModSpec(id) ?: return cannotApplySMods("cannot_apply_smod_lack_mod")
         }
 
-        var canApplySMods: List<String> = sModsToApply.filter { sector.playerFaction.knowsHullMod(it) }
+        // Built-in mods don't use an s-mod slot or OP
+        fun isBuiltIn(id: String) = id in baseBuiltIns
 
-        if (sModsToApply.size != canApplySMods.size) {
-            DisplayMessage.showMessage(FTTxt.txt("cannot_apply_smod_lack_knowledge"), Color.YELLOW)
-            return emptyList<String>() to 0f
+        val slotsInUse = currentSMods.count { !isBuiltIn(it) }
+        val slotsNeeded = sModsToApply.count { !isBuiltIn(it) }
+        if (slotsInUse + slotsNeeded > MemberUtils.getMaxSMods(ship.mutableStats)) {
+            return cannotApplySMods("cannot_apply_smod_lack_build_in_slots")
         }
 
-        /*val requiredItems = sModsToApply.mapNotNull { Global.getSettings().getHullModSpec(it).effect.requiredItem }
-        val numAvailable = requiredItems.sumOf { HullModItemManager.getInstance().getNumAvailableMinusUnconfirmed(it, ship.fleetMember, baseVariant, sector.currentlyOpenMarket) }
-        if (numAvailable < sModsToApply.size) {
-            DisplayMessage.showMessage("Cannot apply some SMods. Lacking required items ...", Color.YELLOW)
-            return emptyList<String>() to 0f
+        if (sModsToApply.size > sector.playerStats.storyPoints) {
+            return cannotApplySMods("cannot_apply_smod_lack_story_point")
         }
 
-        sModsToApply.forEach { modID ->
-            val modSpec = Global.getSettings().getHullModSpec(modID)
-            if (modSpec.effect.requiredItem == null) return@forEach
-            modSpec.effect.requiredItem
-            val numAvailable = HullModItemManager.getInstance().getNumAvailableMinusUnconfirmed(modSpec.effect.requiredItem, ship.fleetMember, baseVariant, sector.currentlyOpenMarket)
-        }*/
-
-        canApplySMods = sModsToApply.filter { HullModItemManager.getInstance().isRequiredItemAvailable(it, ship.fleetMember, baseVariant, sector.currentlyOpenMarket) }
-        if (sModsToApply.size != canApplySMods.size) {
-            DisplayMessage.showMessage(FTTxt.txt("cannot_apply_smod_lack_item"), Color.YELLOW)
-            return emptyList<String>() to 0f
+        if (specs.any { it.hasTag(Tags.HULLMOD_NO_BUILD_IN) }) {
+            return cannotApplySMods("cannot_apply_smod_no_build_in")
         }
 
-        canApplySMods = sModsToApply.filter { Global.getSettings().getHullModSpec(it).effect.canBeAddedOrRemovedNow(ship, sector.currentlyOpenMarket, coreUI.tradeMode) }
-
-        if (sModsToApply.size != canApplySMods.size) {
-            DisplayMessage.showMessage(FTTxt.txt("cannot_apply_smod_lack_dock"), Color.YELLOW)
-            return emptyList<String>() to 0f
+        if (!sModsToApply.all { sector.playerFaction.knowsHullMod(it) }) {
+            return cannotApplySMods("cannot_apply_smod_lack_knowledge")
         }
 
-        sModsToApply.forEach { modID ->
-            if (baseVariant.hullSpec.getOrdnancePoints(null) < Global.getSettings().getHullModSpec(modID).getOPCost(baseVariant.hullSize)) {
-                DisplayMessage.showMessage(FTTxt.txt("cannot_apply_smod_lack_op"), Color.YELLOW)
-                return emptyList<String>() to 0f
-            }
+        val itemManager = HullModItemManager.getInstance()
+        if (!sModsToApply.all { itemManager.isRequiredItemAvailable(it, ship.fleetMember, baseVariant, market) }) {
+            return cannotApplySMods("cannot_apply_smod_lack_item")
+        }
+        // isRequiredItemAvailable checks each mod alone. Mods that need the same item must be covered together.
+        val itemsNeeded = specs.mapNotNull { it.effect.requiredItem }.groupBy { it.type to it.data }.values
+        if (itemsNeeded.any { stacks ->
+                stacks.size > 1 && itemManager.getNumAvailableMinusUnconfirmed(stacks.first(), ship.fleetMember, baseVariant, market) < stacks.size
+            }) {
+            return cannotApplySMods("cannot_apply_smod_lack_item")
         }
 
-        var bonusXpToGrant = 0f
-        sModsToApply.forEach { modID ->
-            bonusXpToGrant += VariantUtils.getHullModBuildInBonusXP(baseVariant, modID)
+        if (!specs.all { it.effect.canBeAddedOrRemovedNow(ship, market, coreUI.tradeMode) }) {
+            return cannotApplySMods("cannot_apply_smod_lack_dock")
         }
 
+        //val opNeeded = specs.filter { !isBuiltIn(it.id) }.sumOf { it.getCostFor(baseVariant.hullSize) }
+        //if (opNeeded > baseVariant.getUnusedOP(sector.playerStats)) {
+        //    return cannotApplySMods("cannot_apply_smod_lack_op")
+        //}
+
+        val bonusXpToGrant = sModsToApply.map { VariantUtils.getHullModBuildInBonusXP(baseVariant, it) }.sum()
         return sModsToApply to bonusXpToGrant
     }
 
-    fun getModInfosFromJson(json: JSONObject, onlyMissing: Boolean = false): MutableSet<GameModInfo> {
-        val gameMods = mutableSetOf<GameModInfo>()
-        json.optString("gameVersion")?.let {
-            gameMods.add(GameModInfo("SS", "Starsector", it))
+
+    fun getModInfosFromJson(json: JSONObject, onlyMissing: Boolean = false): MutableSet<ModVersionData> {
+        val gameMods = mutableSetOf<ModVersionData>()
+        json.optString("gameVersion", null)?.let {
+            gameMods.add(ModVersionData("SS", "Starsector", it))
         }
         json.optJSONArray("mod_info")?.let {
             repeat(it.length()) { i ->
@@ -663,9 +674,32 @@ internal object FTMisc {
 
                 if (onlyMissing && hasMod) return@repeat
 
-                gameMods.add(GameModInfo(modSpecId, modSpecName, modSpecVersion))
+                gameMods.add(ModVersionData(modSpecId, modSpecName, modSpecVersion))
             }
         }
         return gameMods
+    }
+
+    enum class BlockReasonType {
+        Restricted,
+        NoSim,
+        Station,
+        Cosmic,
+        UnknownHull,
+        UnknownContents
+    }
+
+    fun getBlockReasonType(variant: ShipVariantAPI): BlockReasonType? {
+        val missing = MissingContent()
+        VariantUtils.whatVariantContentsAreNotKnownToPlayer(variant, missing)
+        return when {
+            missing.hullIds.isNotEmpty() -> BlockReasonType.UnknownHull
+            missing.hasMissingVariantElements() -> BlockReasonType.UnknownContents
+            variant.hullSpec.hasTag(Tags.DWELLER) || variant.hullSpec.hasTag(Tags.THREAT) -> BlockReasonType.Cosmic
+            variant.hullSpec.hasTag(Tags.RESTRICTED) || variant.hasTag(Tags.RESTRICTED) -> BlockReasonType.Restricted
+            variant.isStation -> BlockReasonType.Station
+            variant.hullSpec.hasTag(Tags.NO_SIM) || variant.hasTag(Tags.NO_SIM) -> BlockReasonType.NoSim
+            else -> null
+        }
     }
 }

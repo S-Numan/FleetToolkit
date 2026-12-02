@@ -5,6 +5,7 @@ import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.campaign.CampaignFleetAPI
 import com.fs.starfarer.api.campaign.CampaignUIAPI
 import com.fs.starfarer.api.campaign.CoreUITabId
+import com.fs.starfarer.api.campaign.FleetDataAPI
 import com.fs.starfarer.api.campaign.SectorAPI
 import com.fs.starfarer.api.characters.PersonAPI
 import com.fs.starfarer.api.fleet.FleetMemberAPI
@@ -12,7 +13,6 @@ import com.fs.starfarer.api.fleet.FleetMemberType
 import com.fs.starfarer.api.impl.campaign.FleetEncounterContext
 import com.fs.starfarer.api.impl.campaign.ids.Factions
 import com.fs.starfarer.api.impl.campaign.ids.FleetTypes
-import com.fs.starfarer.api.impl.campaign.ids.Tags
 import com.fs.starfarer.api.input.InputEventAPI
 import com.fs.starfarer.api.ui.UIComponentAPI
 import com.fs.starfarer.api.ui.UIPanelAPI
@@ -24,6 +24,7 @@ import fleetkit.core.config.FTVariables
 import fleetkit.core.integration.plugin.ModPlugin
 import fleetkit.core.util.DisplayMessage
 import fleetkit.core.util.DisplayMessage.showMessage
+import fleetkit.core.util.FTMisc
 import fleetkit.core.util.FTTxt
 import fleetkit.features.autofit.shipDirectory.ShipDirectoryService.doesLoadoutExist
 import fleetkit.features.commanderShuttle.CommanderShuttle
@@ -32,25 +33,23 @@ import fleetkit.otherMods.starficz.ReflectionUtils.getFieldsMatching
 import fleetkit.otherMods.starficz.ReflectionUtils.getMethodsMatching
 import fleetkit.otherMods.starficz.ReflectionUtilsSafe.safeInvoke
 import fleetkit.otherMods.starficz.findChildWithMethod
-import fleetkit.serialization.ClipboardMisc
-import fleetkit.serialization.MissingContent
-import fleetkit.serialization.fleet.CompressedFleet
-import fleetkit.serialization.fleet.DataFleet
-import fleetkit.serialization.fleet.DataFleet.getFleetDataFromFleet
-import fleetkit.serialization.fleet.FleetSettings
-import fleetkit.serialization.fleet.JSONFleet.saveFleetToJson
-import fleetkit.serialization.member.DataMember
-import fleetkit.serialization.member.DataMember.buildMemberFull
-import fleetkit.serialization.person.DataPerson
-import fleetkit.serialization.person.DataPerson.buildPersonFull
-import fleetkit.serialization.reportMissingContentIfAny
-import fleetkit.serialization.variant.DataVariant
-import fleetkit.serialization.variant.DataVariant.buildVariantFull
+import fleetkit.serialization.content.MissingContent
+import fleetkit.serialization.entities.fleet.DataFleet
+import fleetkit.serialization.entities.fleet.DataFleet.getFleetDataFromFleet
+import fleetkit.serialization.entities.fleet.DataFleet.toParsedData
+import fleetkit.serialization.entities.fleet.FleetJson.saveFleetToJson
+import fleetkit.serialization.entities.fleet.FleetSettings
+import fleetkit.serialization.entities.member.DataMember
+import fleetkit.serialization.entities.member.DataMember.buildMemberFull
+import fleetkit.serialization.entities.person.DataPerson
+import fleetkit.serialization.entities.person.DataPerson.buildPersonFull
+import fleetkit.serialization.entities.variant.DataVariant
+import fleetkit.serialization.entities.variant.DataVariant.buildVariantFull
+import fleetkit.serialization.io.ClipboardIO
 import fleetkit.ui.customPanel.DialogUtils
 import fleetkit.ui.customPanel.patterns.DialogPanel
 import fleetkit.util.api.MemberUtils.randomizeMemberCosmetics
 import fleetkit.util.api.PersonUtils
-import fleetkit.util.api.VariantUtils
 import fleetkit.util.lib.ClipboardUtil
 import fleetkit.util.reflection.InternalReflectionMisc
 import org.magiclib.util.api.getActualCurrentTab
@@ -58,6 +57,8 @@ import org.magiclib.util.reflection.UIFinder
 import org.magiclib.util.reflection.boxed.BoxedFleetTab
 import org.magiclib.util.reflection.boxed.BoxedRefitTab
 import java.awt.Color
+import kotlin.math.max
+import kotlin.math.min
 
 internal object ClipboardHotkeyHandlerUtils {
 
@@ -208,7 +209,7 @@ internal object ClipboardHotkeyHandlerUtils {
                 else -> "copied_visible_submarket_to_clipboard"
             }
         } else {
-            val comp = CompressedFleet.saveFleetToCompString(fleetToCopy)
+            val comp = fleetToCopy.toParsedData().toCode()
             ClipboardUtil.setClipboardText(comp)
             when {
                 settings.excludeMembersWithID.isEmpty() && !uiShowsSubmarketFleet -> "copied_entire_fleet_to_clipboard_compressed"
@@ -239,7 +240,7 @@ internal object ClipboardHotkeyHandlerUtils {
     }
 
     fun handleCreateOfficer(event: InputEventAPI, ui: CampaignUIAPI) {
-        if (UIFinder.getCodexDialog() != null || DialogUtils.isModalPanelOpen()) return
+        if (Global.getSettings().isShowingCodex || DialogUtils.isModalPanelOpen()) return
 
         if (ui.getActualCurrentTab() == CoreUITabId.FLEET ||
             (ui.getActualCurrentTab() == null && ui.currentInteractionDialog == null)
@@ -269,7 +270,7 @@ internal object ClipboardHotkeyHandlerUtils {
         }
 
         fleet?.let { fleetToCopy ->
-            val txt = if (!isShiftDown) {
+            val txt = if (isShiftDown) {
                 val json = saveFleetToJson(
                     fleetToCopy,
                     FleetSettings().apply {
@@ -284,12 +285,11 @@ internal object ClipboardHotkeyHandlerUtils {
                 else
                     FTTxt.txt("copied_interaction_fleet_to_clipboard")
             } else {
-                val comp = CompressedFleet.saveFleetToCompString(
-                    fleetToCopy.fleetData,
+                val comp = fleetToCopy.fleetData.toParsedData(
                     settings = FleetSettings().apply {
                         memberSettings.personSettings.handleXpAndPoints = false
                     }
-                )
+                ).toCode()
                 ClipboardUtil.setClipboardText(comp)
 
                 if (!isAltDown && (battle?.nonPlayerSide?.size ?: 1) > 1)
@@ -308,7 +308,7 @@ internal object ClipboardHotkeyHandlerUtils {
     fun handleRefitPaste(): Boolean {
         val missing = MissingContent()
 
-        var data = ClipboardMisc.extractDataFromClipboard(missing) ?: return false
+        var data = ClipboardIO.loadDataFromClipboard(missing) ?: return false
 
         if (data is DataMember.ParsedMemberData && data.variantData != null) {
             data = data.variantData
@@ -328,31 +328,31 @@ internal object ClipboardHotkeyHandlerUtils {
             return true
         }
 
-        if (variant.hullSpec.hasTag(Tags.RESTRICTED) || variant.hullSpec.hasTag(Tags.DWELLER) || variant.hullSpec.hasTag(Tags.THREAT)) {
-            showMessage(
-                FTTxt.txt("cannot_import_loadout_hull_restricted"),
-                Color.YELLOW
-            )
-            return true
-        }
+        if (!FTSettings.cheatsEnabled()) {
+            val blockReason = FTMisc.getBlockReasonType(variant)
+            if (blockReason == FTMisc.BlockReasonType.Restricted || blockReason == FTMisc.BlockReasonType.Cosmic) {
+                showMessage(
+                    FTTxt.txt("cannot_import_loadout_hull_restricted"),
+                    Color.YELLOW
+                )
+                return true
+            }
 
-        val unknownContents = MissingContent()
-        VariantUtils.whatVariantContentsAreNotKnownToPlayer(variant, unknownContents)
-        if (unknownContents.hullIds.isNotEmpty()) {
-            showMessage(
-                FTTxt.txt("cannot_import_loadout_unknown_hull"),
-                Color.YELLOW
-            )
-            return true
+            if (blockReason == FTMisc.BlockReasonType.UnknownHull) {
+                showMessage(
+                    FTTxt.txt("cannot_import_loadout_unknown_hull"),
+                    Color.YELLOW
+                )
+                return true
+            }
+            if (blockReason == FTMisc.BlockReasonType.UnknownContents) {
+                showMessage(
+                    FTTxt.txt("cannot_import_loadout_unknown_elements"),
+                    Color.YELLOW
+                )
+                return true
+            }
         }
-        if (unknownContents.hasMissingVariantElements()) {
-            showMessage(
-                FTTxt.txt("cannot_import_loadout_unknown_elements"),
-                Color.YELLOW
-            )
-            return true
-        }
-
 
         val loadoutExists = doesLoadoutExist(FTSettings.defaultPrefix, variant)
 
@@ -372,7 +372,7 @@ internal object ClipboardHotkeyHandlerUtils {
     fun handleRefitCopy(isShiftDown: Boolean): Boolean {
         val baseVariant = BoxedRefitTab.get()?.getCurrentVariant() ?: return false
 
-        ClipboardMisc.saveVariantToClipboard(baseVariant, isShiftDown)
+        ClipboardIO.saveToClipboard(baseVariant, isShiftDown)
         return true
     }
 
@@ -380,7 +380,7 @@ internal object ClipboardHotkeyHandlerUtils {
 
         if (event.isLMBDownEvent) {
             if (event.isCtrlDown) {
-                ClipboardMisc.savePersonToClipboard(person, event.isShiftDown)
+                ClipboardIO.saveToClipboard(person, event.isShiftDown)
                 event.consume()
             }
         }
@@ -421,7 +421,7 @@ internal object ClipboardHotkeyHandlerUtils {
 
     fun memberClick(event: InputEventAPI, member: FleetMemberAPI) {
         if (event.isCtrlDown) {
-            ClipboardMisc.saveMemberToClipboard(member, event.isShiftDown)
+            ClipboardIO.saveToClipboard(member, event.isShiftDown)
             event.consume()
         }
     }
@@ -503,7 +503,7 @@ internal object ClipboardHotkeyHandlerUtils {
                 val variant = buildVariantFull(data, missing = missing)
 
                 if (missing.hullIds.size > 1) {
-                    reportMissingContentIfAny(missing, FTTxt.txt("could_not_find_hullid_when_variant", missing.hullIds.first()))
+                    missing.reportMissingContentIfAny(FTTxt.txt("could_not_find_hullid_when_variant", missing.hullIds.first()))
                     return
                 }
 
@@ -513,6 +513,10 @@ internal object ClipboardHotkeyHandlerUtils {
                     randomizeMemberCosmetics(member, fleetToAddTo)
 
                 fleetToAddTo.addFleetMember(member)
+                if (!uiShowsSubmarketFleet) {
+                    // Player fleet only
+                    addNeededCrewToFleetIfBelowMaxCapacity(fleetToAddTo, member)
+                }
 
                 val shipName = variant.hullSpec.hullName
 
@@ -531,7 +535,7 @@ internal object ClipboardHotkeyHandlerUtils {
                 val member = buildMemberFull(data, missing = missing)
 
                 if (missing.hullIds.size > 1) {
-                    reportMissingContentIfAny(missing, FTTxt.txt("could_not_find_hullid_when_member", missing.hullIds.first()))
+                    missing.reportMissingContentIfAny(FTTxt.txt("could_not_find_hullid_when_member", missing.hullIds.first()))
                     return
                 }
 
@@ -541,6 +545,10 @@ internal object ClipboardHotkeyHandlerUtils {
                 fleetToAddTo.addFleetMember(member)
                 if (!member.captain.isDefault && !member.captain.isAICore && !uiShowsSubmarketFleet)
                     fleetToAddTo.addOfficer(member.captain)
+                if (!uiShowsSubmarketFleet) {
+                    // Player fleet only
+                    addNeededCrewToFleetIfBelowMaxCapacity(fleetToAddTo, member)
+                }
 
                 val shipName = member.hullSpec.hullName
                 val message = if (uiShowsSubmarketFleet) {
@@ -571,6 +579,18 @@ internal object ClipboardHotkeyHandlerUtils {
             }
         }
 
-        reportMissingContentIfAny(missing)
+        missing.reportMissingContentIfAny()
+    }
+
+    private fun addNeededCrewToFleetIfBelowMaxCapacity(
+        fleetToAddTo: FleetDataAPI,
+        member: FleetMemberAPI
+    ) {
+        val cargo = fleetToAddTo.fleet.cargo
+        val fleetNeededCrew = max(0f, fleetToAddTo.minCrew - fleetToAddTo.fleet.cargo.totalCrew)
+        val memberNeededCrew = min(member.minCrew, fleetNeededCrew)
+        val crewToAdd = min(memberNeededCrew.toInt(), cargo.freeCrewSpace)
+        if (crewToAdd > 0)
+            cargo.addCrew(crewToAdd)
     }
 }

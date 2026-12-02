@@ -4,8 +4,9 @@ import com.fs.starfarer.api.Global
 import fleetkit.core.config.FTVariables
 import fleetkit.core.config.FTVariables.DIRECTORY_CONFIG_FILE_NAME
 import fleetkit.core.util.DisplayMessage
-import fleetkit.serialization.MissingContent
-import fleetkit.serialization.fleet.CompressedFleet.extractFleetDataFromCompString
+import fleetkit.serialization.content.MissingContent
+import fleetkit.serialization.entities.fleet.DataFleet
+import fleetkit.serialization.io.CodeImporter
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.*
@@ -41,6 +42,7 @@ object RBFleetDirectoryService {
         val fleetsJson = directoryJson.optJSONObject("fleets") ?: JSONObject()
 
         val keys = fleetsJson.keys()
+        val keysToRemove = mutableListOf<String>()
         while (keys.hasNext()) {
             val fleetId = keys.next() as? String ?: continue
             val obj = fleetsJson.optJSONObject(fleetId) ?: continue
@@ -53,7 +55,7 @@ object RBFleetDirectoryService {
                     "Fleet file missing at /saves/common/$directory$fleetPath, removing from directory"
                 )
 
-                fleetsJson.remove(fleetId)
+                keysToRemove.add(fleetId)
                 continue
             }
 
@@ -77,7 +79,7 @@ object RBFleetDirectoryService {
                 continue
             }
 
-            val parsed = extractFleetDataFromCompString(fleetString)
+            val parsed = CodeImporter.extractDataFromString(fleetString) as? DataFleet.ParsedFleetData
             if (parsed == null) {
                 Global.getLogger(this.javaClass).error(
                     "Failed to parse fleet at /saves/common/$directory$fleetPath"
@@ -95,6 +97,9 @@ object RBFleetDirectoryService {
                 fleetId,
                 RBFleetEntry(parsed, fleetPath, missing, parsedDate, fleetDir, fleetId)
             )
+        }
+        keysToRemove.forEach {
+            fleetsJson.remove(it)
         }
 
         // Save cleaned JSON (in case missing files were removed)

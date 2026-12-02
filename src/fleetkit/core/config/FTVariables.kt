@@ -4,9 +4,17 @@ import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.impl.campaign.ids.Tags
 
 object FTVariables {
-    const val PREFIX = "FT"
+    const val PREFIX = "FT" // TODO: consider removing the prefix in most variables, then set each to const if needed. It can just make things more confusing.
 
     const val MOD_ID = "SN_FleetToolkit"
+
+    const val DIRECTORY_CONFIG_FILE_NAME = "directory"
+
+    const val COMMAND_SHUTTLE_ID = "${PREFIX}_commandershuttle"
+    const val STORED_OFFICER_TAG = "\$${PREFIX}_stored_officer"
+    const val NO_COPY_TAG = "${PREFIX}_no_copy"
+
+    const val VARIANT_MADE_IN_ERROR = "VARIANT_MADE_IN_ERROR"
 
     private const val PRIMARY_DIR_OLD = "FleetBuilder/"
     private const val PRIMARY_DIR_NEW = "FleetToolkit/"
@@ -19,14 +27,6 @@ object FTVariables {
 
     val loadoutDir: String by lazy { "${primaryDir}LoadoutPacks/" }
     val fleetDir: String by lazy { "${primaryDir}Fleets/" }
-
-    const val DIRECTORY_CONFIG_FILE_NAME = "directory"
-
-    const val COMMAND_SHUTTLE_ID = "${PREFIX}_commandershuttle"
-    const val STORED_OFFICER_TAG = "\$${PREFIX}_stored_officer"
-    const val NO_COPY_TAG = "${PREFIX}_no_copy"
-
-    const val VARIANT_MADE_IN_ERROR = "VARIANT_MADE_IN_ERROR"
 
     /**
      * Only applicable when copying a variant alone. Does not apply when copying a member or entire fleet.

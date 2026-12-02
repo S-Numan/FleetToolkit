@@ -3,7 +3,6 @@ package fleetkit.features.hotkeyHandler
 import com.fs.starfarer.api.GameState
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.campaign.CampaignFleetAPI
-import com.fs.starfarer.api.campaign.CoreUITabId
 import com.fs.starfarer.api.characters.SkillSpecAPI
 import com.fs.starfarer.api.combat.BattleCreationContext
 import com.fs.starfarer.api.combat.ShipVariantAPI
@@ -12,7 +11,6 @@ import com.fs.starfarer.api.fleet.FleetMemberAPI
 import com.fs.starfarer.api.impl.campaign.events.OfficerManagerEvent
 import com.fs.starfarer.api.impl.campaign.ids.MemFlags
 import com.fs.starfarer.api.impl.campaign.ids.Skills
-import com.fs.starfarer.api.impl.campaign.ids.Tags
 import com.fs.starfarer.api.plugins.OfficerLevelupPlugin
 import com.fs.starfarer.api.ui.*
 import com.fs.starfarer.api.util.FaderUtil
@@ -25,7 +23,9 @@ import com.fs.state.AppDriver
 import fleetkit.core.config.FTVariables
 import fleetkit.core.config.FTSettings
 import fleetkit.core.util.DisplayMessage
+import fleetkit.core.util.FTMisc
 import fleetkit.core.util.FTTxt
+import fleetkit.core.util.FTTxt.txt
 import fleetkit.core.util.FTTxt.txtPlural
 import fleetkit.core.util.file.directory.DirFile
 import fleetkit.core.util.file.directory.DirectoryManager
@@ -36,14 +36,17 @@ import fleetkit.features.autofit.ui.AutofitSelector
 import fleetkit.features.autofit.ui.AutofitSpec
 import fleetkit.features.autofit.ui.ShipPreviewOverlayPlugin
 import fleetkit.features.hotkeyHandler.ClipboardHotkeyHandlerUtils.pasteFleet
-import fleetkit.features.recentBattles.RecentBattleReplay
+import fleetkit.features.recentBattles.RecentBattleSimulator
 import fleetkit.otherMods.starficz.*
 import fleetkit.otherMods.starficz.ReflectionUtilsSafe.safeInvoke
-import fleetkit.serialization.*
-import fleetkit.serialization.fleet.DataFleet
-import fleetkit.serialization.fleet.FleetSettings
-import fleetkit.serialization.member.DataMember
-import fleetkit.serialization.variant.DataVariant
+import fleetkit.serialization.content.MissingContent
+import fleetkit.serialization.content.MissingContentExtended
+import fleetkit.serialization.entities.fleet.DataFleet
+import fleetkit.serialization.entities.fleet.FleetSettings
+import fleetkit.serialization.entities.member.DataMember
+import fleetkit.serialization.entities.variant.DataVariant
+import fleetkit.serialization.io.ClipboardIO
+import fleetkit.serialization.io.SaveTransfer
 import fleetkit.ui.UIUtils
 import fleetkit.ui.addButtonD
 import fleetkit.ui.addCheckboxD
@@ -57,7 +60,6 @@ import fleetkit.ui.customPanel.modules.AreYouSureDialog
 import fleetkit.ui.customPanel.modules.TextInputDialog
 import fleetkit.ui.customPanel.patterns.ContextMenuPanel
 import fleetkit.ui.customPanel.patterns.DialogPanel
-import fleetkit.util.api.CampaignUtils
 import fleetkit.util.api.FleetUtils
 import fleetkit.util.api.PersonUtils
 import fleetkit.util.api.VariantUtils
@@ -71,7 +73,6 @@ import org.lwjgl.opengl.GL11
 import org.magiclib.kotlin.*
 import org.magiclib.util.api.*
 import org.magiclib.util.membermemory.MemberMemoryExt.getMemberMemory
-import org.magiclib.util.reflection.UIFinder
 import org.magiclib.util.reflection.boxed.BoxedFleetTab
 import org.magiclib.util.reflection.boxed.BoxedRefitTab
 import org.magiclib.util.taskscheduler.SystemTaskScheduler
@@ -85,11 +86,13 @@ import second_in_command.ui.elements.SkillWidgetElement
 import second_in_command.ui.tooltips.SCSkillTooltipCreator
 import java.awt.Color
 import java.util.*
+import kotlin.math.max
 
 
 object HotkeyHandlerDialogs {
 
     fun createDevModeDialog() {
+
         val dialog = DialogPanel(FTTxt.txt("dev_options_title"))
         dialog.animation = ModalPanel.PanelAnimation.NONE
         dialog.createUINoise = false
@@ -234,7 +237,9 @@ object HotkeyHandlerDialogs {
         rightPanel.buildUI(withScroller = true) { rightUI ->
             rightUI.setParaFont(getFontPath(Font.ARIAL_16_BOLD))
             rightUI.addPara("Files:\n", 0f).position.inTL(0f, 10f)
-            (rightPanel.customData as? DirectoryManager)?.getContainingPaths()?.filterIsInstance<DirFile>()?.forEach { path ->
+            val directoryManager = rightPanel.customData as? DirectoryManager
+            val containingPaths = directoryManager?.getContainingPaths()
+            containingPaths?.filterIsInstance<DirFile>()?.forEach { path ->
                 val width = rightUI.computeStringWidth(path.fileName)
                 val button = rightUI.addButtonD(path.fileName, width, style = CutStyle.NONE, pad = 4f)
             }
@@ -549,7 +554,6 @@ object HotkeyHandlerDialogs {
     }
 
     private sealed class SimulationBlockReason(val color: Color, val message: String, val image: String) {
-
         object Restricted : SimulationBlockReason(
             Color.RED,
             FTTxt.txt("sim_block_restricted"),
@@ -588,21 +592,18 @@ object HotkeyHandlerDialogs {
     }
 
     private fun getBlockReason(
-        member: FleetMemberAPI,
-        unknown: MissingContent,
-        allowSimulationAnyway: Boolean,
-        cheatsEnabled: Boolean,
+        variant: ShipVariantAPI
     ): SimulationBlockReason? {
-        if (allowSimulationAnyway || cheatsEnabled) return null
-
-        return when {
-            member.variant.hasTag(FTVariables.VARIANT_MADE_IN_ERROR) -> SimulationBlockReason.MissingHull
-            member.hullSpec.hasTag(Tags.RESTRICTED) || member.variant.hasTag(Tags.RESTRICTED) -> SimulationBlockReason.Restricted
-            member.hullSpec.hasTag(Tags.NO_SIM) || member.variant.hasTag(Tags.NO_SIM) -> SimulationBlockReason.NoSim
-            member.isStation -> SimulationBlockReason.Station
-            member.hullSpec.hasTag(Tags.DWELLER) || member.hullSpec.hasTag(Tags.THREAT) -> SimulationBlockReason.Cosmic
-            unknown.hullIds.isNotEmpty() -> SimulationBlockReason.UnknownHull
-            else -> null
+        if (variant.hasTag(FTVariables.VARIANT_MADE_IN_ERROR))
+            return SimulationBlockReason.MissingHull
+        return when (FTMisc.getBlockReasonType(variant)) {
+            FTMisc.BlockReasonType.Restricted -> SimulationBlockReason.Restricted
+            FTMisc.BlockReasonType.NoSim -> SimulationBlockReason.NoSim
+            FTMisc.BlockReasonType.Station -> SimulationBlockReason.Station
+            FTMisc.BlockReasonType.Cosmic -> SimulationBlockReason.Cosmic
+            FTMisc.BlockReasonType.UnknownHull -> SimulationBlockReason.UnknownHull
+            FTMisc.BlockReasonType.UnknownContents -> null
+            null -> null
         }
     }
 
@@ -612,6 +613,15 @@ object HotkeyHandlerDialogs {
         inputMissing: MissingContent,
         allowSimulationAnyway: Boolean = false,
         forceCheatsEnabled: Boolean = false,
+        initialFightToTheLast: Boolean = true,
+        initialAllowObjectives: Boolean = true,
+        initialForceObjectives: Boolean = false,
+        initialIncludeOfficers: Boolean = true,
+        initialIncludeCommanderAsCommander: Boolean = true,
+        initialRepairAndSetMaxCR: Boolean = true,
+        initialSetAggressionDoctrine: Boolean = true,
+        initialSelectedMemberID: String? = null,
+        initialSeed: Long? = null,
     ): DialogPanel {
         fun removeUnknownContent(member: FleetMemberAPI, unknown: MissingContent) {
             val variant = member.variant
@@ -650,7 +660,7 @@ object HotkeyHandlerDialogs {
 
 
         // IMPORTANT: persist outside UI rebuild
-        var isPressedMemberID: String? = null
+        var isPressedMemberID: String? = initialSelectedMemberID
         var currentHoverMemberID: String? = null
         var savedScrollRatio = 0f
         val previewList = mutableListOf<ShipPreviewOverlayPlugin>()
@@ -660,13 +670,13 @@ object HotkeyHandlerDialogs {
         }
         dialog.onExit { cleanupShipList() }
 
-        var fightToTheLast = true
-        var allowObjectives = true
-        var forceObjectives = false
-        var includeOfficers = true
-        var includeCommanderAsCommander = true
-        var repairAndSetMaxCR = true
-        var setAggressionDoctrine = true
+        var fightToTheLast = initialFightToTheLast
+        var allowObjectives = initialAllowObjectives
+        var forceObjectives = initialForceObjectives
+        var includeOfficers = initialIncludeOfficers
+        var includeCommanderAsCommander = initialIncludeCommanderAsCommander
+        var repairAndSetMaxCR = initialRepairAndSetMaxCR
+        var setAggressionDoctrine = initialSetAggressionDoctrine
 
         fun rebuildUI(maxScroll: Float, listUI: TooltipMakerAPI) {
             // Save scrollbar position BEFORE rebuild
@@ -682,7 +692,7 @@ object HotkeyHandlerDialogs {
             }
         }
 
-        val seed = Random().nextLong()
+        val seed = initialSeed ?: Random().nextLong()
 
         dialog.show(1280f, 800f) { ui ->
             ui.setSize(1280f, 800f) // Probably shouldn't be doing this, I should account for side pad properly, but it's too time-consuming to fix this mess of a function.
@@ -706,8 +716,7 @@ object HotkeyHandlerDialogs {
             val deterministicRandom = Random(seed)
 
             val fleet = DataFleet.createCampaignFleetFromData(
-                data,
-                true, settings = settings, missing = missingEx, random = deterministicRandom
+                data, settings = settings, missing = missingEx, random = deterministicRandom
             )
 
             fleet.memoryWithoutUpdate["\$#${FTVariables.PREFIX}_customBattleCreationPlugin"] = true
@@ -757,9 +766,9 @@ object HotkeyHandlerDialogs {
             val paddingX = 10f
             val paddingY = 14f
 
-            val numPerRow = Math.max(1, (leftWidth / (size + paddingX)).toInt())
+            val numPerRow = max(1, (leftWidth / (size + paddingX)).toInt())
 
-            val rows = (fleetData.membersListCopy.size + numPerRow - 1) / numPerRow
+            val rows = max((fleetData.membersListCopy.size + numPerRow - 1) / numPerRow, 1) // Always have at least 1 row
             val totalHeight = rows * size + (rows - 1) * paddingY
 
             val listPanel = dialog.panel.createCustomPanel(leftWidth, totalHeight, null)
@@ -779,7 +788,8 @@ object HotkeyHandlerDialogs {
 
                 val dataMember = data.members.find { it.id == member.id }
 
-                val reason = getBlockReason(member, unknownContents, allowSimulationAnyway, cheatsEnabled)
+                val reason = if (allowSimulationAnyway || cheatsEnabled) null
+                                                    else getBlockReason(member.variant)
                 if (reason != null) {
                     val img = listPanel.addImage(reason.image, size, size)
                     img.position.inTL(x, y)
@@ -860,7 +870,7 @@ object HotkeyHandlerDialogs {
                 preview.onClick { event ->
                     if (!event.isLMBDownEvent) return@onClick
                     if (event.isCtrlDown) {
-                        ClipboardMisc.saveMemberToClipboard(member!!, event.isShiftDown)
+                        ClipboardIO.saveToClipboard(member!!, event.isShiftDown)
                     } else {
                         isPressedMemberID = if (isPressedMemberID == member.id) null else member.id
 
@@ -942,7 +952,7 @@ object HotkeyHandlerDialogs {
                 }
                 preview.onClick { event ->
                     if (event.isLMBDownEvent && event.isCtrlDown) {
-                        ClipboardMisc.saveMemberToClipboard(member, event.isShiftDown)
+                        ClipboardIO.saveToClipboard(member, event.isShiftDown)
                     }
                 }
                 preview.onHoverEnter {
@@ -1203,18 +1213,27 @@ object HotkeyHandlerDialogs {
                     30f,
                     5f
                 ).apply {
+                    addTooltip(TooltipMakerAPI.TooltipLocation.BELOW, 500f) { tooltip ->
+                        tooltip.addPara(
+                            txt("simulated_battle_tooltip"),
+                            0f
+                        )
+                    }
                     setShortcut(Keyboard.KEY_T, true)
                     onClick {
                         excludeMissingShips(fleet)
 
-                        reportMissingContentIfAny(missingEx)
+                        missingEx.reportMissingContentIfAny()
 
                         //val battle = Global.getFactory().createBattle(Global.getSector().playerFleet, fleet)
 
                         // Fleet is not alive (location is null), so battle will see it as empty
                         //battle.genCombinedDoNotRemoveEmpty()
 
-                        val battleContext = BattleCreationContext(sector.playerFleet, FleetGoal.ATTACK, fleet, FleetGoal.ATTACK)
+                        val battleContext = BattleCreationContext(
+                            RecentBattleSimulator.createSimulationFleet(sector.playerFleet), FleetGoal.ATTACK,
+                            fleet, FleetGoal.ATTACK
+                        )
                         battleContext.fightToTheLast = fightToTheLast
                         battleContext.aiRetreatAllowed = !fightToTheLast
                         battleContext.enemyDeployAll = true
@@ -1222,39 +1241,9 @@ object HotkeyHandlerDialogs {
                         battleContext.forceObjectivesOnMap = forceObjectives
                         battleContext.playerCommandPoints = 5
 
-                        val campUI = sector.campaignUI
-                        if (campUI.currentInteractionDialog == null) { // not at interaction?
-                            //Campaign Dialog Shenanigans
-                            val coreUITadId: CoreUITabId? = campUI.getActualCurrentTab()
-                            if (coreUITadId == CoreUITabId.FLEET) {
-                                dialog.forceDismiss()
-
-                                campUI.safeInvoke("setNextTransitionFast", true)
-                                val coreUI = UIFinder.getCoreUI()
-                                coreUI?.safeInvoke("dialogDismissed", coreUI, 0)
-                            }
-
-                            var dialog: DialogPanel? = dialog
-                            if (coreUITadId == CoreUITabId.FLEET) {
-                                dialog = pasteFleetDialog(inputData, inputMissing, forceCheatsEnabled = cheatsEnabled)
-                            }
-                            RecentBattleReplay.simulateBattle(battleContext) {
-                                //battle.finish(null, false)
-                                CampaignUtils.closeCampaignDummyDialog()
-                                sector.isPaused = true
-                                if (coreUITadId == CoreUITabId.FLEET) {
-                                    campUI.safeInvoke("setNextTransitionFast", true)
-                                    campUI.showCoreUITab(coreUITadId)
-                                    dialog?.panel?.parent?.bringComponentToTop(dialog.panel)
-                                }
-                                CampaignUtils.openCampaignDummyDialog()
-                            }
-
-                        } else {
-                            RecentBattleReplay.simulateBattle(battleContext) {
-                                //battle.finish(null, false)
-                                dialog.panel.parent?.bringComponentToTop(dialog.panel)
-                            }
+                        RecentBattleSimulator.simulateBattle(battleContext) {
+                            //battle.finish(null, false)
+                            dialog.panel.parent?.bringComponentToTop(dialog.panel)
                         }
                     }
                 }
@@ -1359,7 +1348,7 @@ object HotkeyHandlerDialogs {
                     ).onClick {
                         excludeMissingShips(fleet)
 
-                        reportMissingContentIfAny(missingEx)
+                        missingEx.reportMissingContentIfAny()
 
                         sector.playerFleet.containingLocation.spawnFleet(sector.playerFleet, 0f, 0f, fleet)
                         //dialog.onExit {
@@ -1377,11 +1366,11 @@ object HotkeyHandlerDialogs {
                     ).onClick {
                         //excludeMissingShips(fleet)
 
-                        reportMissingContentIfAny(missingEx)
+                        missingEx.reportMissingContentIfAny()
 
                         FleetUtils.replacePlayerFleetWith(
                             fleet,
-                            aggression = if (setAggressionDoctrine) data.aggression else -1,
+                            aggression = if (setAggressionDoctrine) data.aggression else null,
                             replacePlayer = includeCommanderAsCommander && fleet.commander != null && !fleet.commander.isDefault && !fleet.commander.isAICore,
                         )
 
@@ -1403,7 +1392,7 @@ object HotkeyHandlerDialogs {
                     ).onClick {
                         //excludeMissingShips(fleet)
 
-                        reportMissingContentIfAny(missingEx)
+                        missingEx.reportMissingContentIfAny()
 
                         val playerFleet = sector.playerFleet.fleetData
 
@@ -1438,7 +1427,7 @@ object HotkeyHandlerDialogs {
                 if (event.isCtrlDown) {
                     if (event.eventValue == Keyboard.KEY_C) {
                         //excludeMissingShips(fleet)
-                        ClipboardMisc.saveFleetToClipboard(
+                        ClipboardIO.saveToClipboard(
                             inputData, event.isShiftDown,
                             settings.apply {
                                 memberSettings.includeID = false
@@ -1447,7 +1436,7 @@ object HotkeyHandlerDialogs {
                     } else if (event.eventValue == Keyboard.KEY_V) {
                         dialog.forceDismiss()
                         val missing = MissingContent()
-                        val data = ClipboardMisc.extractDataFromClipboard(missing)
+                        val data = ClipboardIO.loadDataFromClipboard(missing)
                         if (data != null && (data is DataFleet.ParsedFleetData || data is DataMember.ParsedMemberData || data is DataVariant.ParsedVariantData)) {
                             SystemTaskScheduler.performLater {
                                 pasteFleet(data, missing)
@@ -1818,7 +1807,7 @@ object HotkeyHandlerDialogs {
             ui.addSpacer(buttonHeight)
 
             ui.addButton(FTTxt.txt("copy_save_to_clipboard"), null, ui.width, buttonHeight, 3f).onClick {
-                val json = PlayerSaveUtils.createSaveJson(
+                val json = SaveTransfer.createSaveJson(
                     handleCargo = isEnabled(SaveOption.CARGO),
                     handleSubmarketCargo = isEnabled(SaveOption.SUBMARKETCARGO),
                     handleRelations = isEnabled(SaveOption.REPUTATION),
@@ -1842,10 +1831,10 @@ object HotkeyHandlerDialogs {
                 val saveTransfer = ClipboardUtil.getClipboardContentsAutoJSON()
 
                 val missing = MissingContentExtended()
-                val compiled = PlayerSaveUtils.compileSaveAny(saveTransfer, missing)
+                val compiled = SaveTransfer.compileSaveAny(saveTransfer, missing)
 
                 if (compiled.isEmpty()) {
-                    reportMissingContentIfAny(missing)
+                    missing.reportMissingContentIfAny()
                     DisplayMessage.showMessage(
                         FTTxt.txt("failed_to_find_save_in_clipboard"),
                         Color.YELLOW
@@ -1853,7 +1842,7 @@ object HotkeyHandlerDialogs {
                     return@onClick
                 }
 
-                PlayerSaveUtils.loadCompiledSave(
+                SaveTransfer.loadCompiledSave(
                     compiled,
                     handleCargo = isEnabled(SaveOption.CARGO),
                     handleSubmarketCargo = isEnabled(SaveOption.SUBMARKETCARGO),
@@ -1868,7 +1857,7 @@ object HotkeyHandlerDialogs {
                 )
 
                 DisplayMessage.showMessage(FTTxt.txt("save_loaded_from_clipboard"))
-                reportMissingContentIfAny(missing)
+                missing.reportMissingContentIfAny()
 
                 dialog.dismiss()
             }

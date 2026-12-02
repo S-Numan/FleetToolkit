@@ -15,6 +15,7 @@
   "enable_cheats_to_use": "You must enable cheats for %s to use this function. See the 'Cheats' console command.",
   "no_valid_data_in_clipboard": "No valid data in clipboard",
   "no_copy_no_copy_tag": "Cannot copy this entity",
+  "no_copy_default_officer": "Cannot copy a default officer",
 
   "copied_interaction_fleet_to_clipboard": "Interaction fleet copied to clipboard as JSON",
   "copied_interaction_fleet_to_clipboard_compressed": "Interaction fleet copied to clipboard",
@@ -61,6 +62,7 @@
   "failed_extract_person": "Failed to extract the detected person",
   "failed_extract_member": "Failed to extract the detected member",
   "failed_extract_fleet": "Failed to extract the detected fleet",
+  "failed_extract": "Failed to extract the detected %s",
   # Paste fleet dialog
   "pasted_fleet_members_only_one": "Pasted fleet contains %s member",
   "pasted_fleet_members_only_many": "Pasted fleet contains %s members",
@@ -88,6 +90,7 @@
   "combat_deployment_points": "Total Combat DP: %s",
   "actions": "Actions",
   "simulated_battle": "Simulated Battle",
+  "simulated_battle_tooltip": "All ships are simulated; no losses or lasting changes will result from this battle.",
 
   "ui.toggle.fight_to_last": "Fight to the last",
   "ui.toggle.fight_to_last.tooltip": "If checked; no members of the fleet will retreat",
@@ -174,6 +177,7 @@
   # In combat creation
   "cannot_spawn_ship_of_hull":"Cannot spawn ship of hull '%s' ",
   "ship_player_not_aware":"The player is not aware of this ship.",
+  "ship_contents_player_not_aware":"The player is not aware of some of the contents on this ship.",
   "ship_is_restricted":"This ship is 'restricted' and thus cannot be simulated.",
   "ship_exceed_fleet_limit":"Would exceed Fleet Point limit.",
   "ship_no_free_location":"Cannot find free location.",
@@ -192,9 +196,9 @@
 
 
   # Human readable compression prepend
-  "shipReadableWithPerson": "%s (Pilot: %s) – %s %s : %s",
-  "shipReadableNoPerson": "%s – %s %s : %s",
-  "fleet_summary": "%s - '%s dp' '%s ships' : %s",
+  "shipReadableWithPerson": "%s | %s %s | Pilot: %s",
+  "shipReadableNoPerson": "%s | %s %s",
+  "fleet_summary": "%s | %s dp | %s ships",
 
 
 
@@ -233,8 +237,8 @@
   "toggle_upgrade_weapons_tooltip": "Use weapons better than the ones specified in the goal variant, if there are ordnance points left to mount them.\n\nWill add flux vents and capacitors up to the amount number specified in the goal variant first, then upgrade weapons, and then add more vents and some common hullmods.\n\nLeaving some unspent ordnance points in a goal variant can help take advantage of this option.",
   "toggle_strip_before_autofit_label": "Strip before autofitting",
   "toggle_strip_before_autofit_tooltip": "Remove everything possible prior to autofitting: generally results in a better fit.\n\nHowever, refitting outside of port reduces a ship's combat readiness, and this option tends to lead to more changes and more readiness loss.",
-  "toggle_apply_smods_label": "Apply SMods",
-  "toggle_apply_smods_tooltip": "Spend story points to apply SMods to your ship.\n\nIf S-mods are installed, the autofit cannot be undone.",
+  "toggle_apply_smods_label": "Apply S-Mods",
+  "toggle_apply_smods_tooltip": "Spend story points to apply S-Mods to your ship.\n\nIf S-Mods are installed, the autofit cannot be undone.",
   "toggle_apply_smods_tooltip_shipmasteryconflict": "Disabled to avoid conflicting functionality with the Ship Mastery System mod",
   "dialog_apply_smods_title": "Use Story Points to Apply SMods",
   "dialog_apply_smods_desc_one": "This will consume %d Story point and give %d bonus xp",
@@ -248,23 +252,25 @@
   "tooltip_flux_capacitors": "flux capacitors",
   "tooltip_flux_vents": "flux vents",
   "tooltip_copy_instruction": "Hold CTRL and click to copy loadout to clipboard",
-  "tooltip_required_mods_header": "Required Mods:",
+  "tooltip_required_header": "Required:",
   "tooltip_missing_mod": "%s (MISSING)\n       %s %s",
   "tooltip_version_diff_mod": "%s (VERSION DIFFERENCE)\n        %s %s",
   "tooltip_exact_mod": "%s (EXACT)\n     %s %s",
-  "tooltip_failed_to_load": "Failed to load:\nWeapons: %s\nWeapon Slots: %s\nWings: %s\nHullMods: %s",
+  "tooltip_compatible_mod": "%s (COMPATIBLE)\n     %s %s",
+  "tooltip_autofit_failed_to_load": "Failed to load:\nWeapons: %s\nWeapon Slots: %s\nWings: %s\nHullMods: %s",
   "tag_hidden": "(Hidden)",
 
 
   "used_story_points_one":"Used %s story point",
   "used_story_points_many":"Used %s story points",
 
-  "cannot_apply_smod_lack_build_in_slots":"Cannot apply SMods. Not enough build in slots left",
-  "cannot_apply_smod_lack_story_point":"Cannot apply SMods. Not enough Story Points",
-  "cannot_apply_smod_lack_knowledge":"Cannot apply some SMods as you do not know how to add them as hullmods",
-  "cannot_apply_smod_lack_item":"Cannot apply some SMods. Lacking required items ...",
-  "cannot_apply_smod_lack_dock":"Cannot apply some SMods in the current context. Try legally docking at a market",
-  "cannot_apply_smod_lack_op":"Cannot apply some SMods. Hull does not have enough Ordnance Points",
+  "cannot_apply_smod_lack_build_in_slots": "No S-Mods were applied. Not enough built-in slots.",
+  "cannot_apply_smod_lack_story_point": "No S-Mods were applied. Not enough Story Points.",
+  "cannot_apply_smod_lack_knowledge": "No S-Mods were applied. Missing required hullmod blueprints.",
+  "cannot_apply_smod_lack_mod": "No S-Mods were applied. Some hullmods do not exist.",
+  "cannot_apply_smod_lack_item": "No S-Mods were applied. Missing required items.",
+  "cannot_apply_smod_lack_dock": "No S-Mods were applied. Some hullmods require docking at a market.",
+  "cannot_apply_smod_no_build_in": "No S-Mods were applied. Some hullmods cannot be built in.",
 
   "failed_to_import_loadout":"Failed to import loadout. Could not find hullId '%s'",
   "cannot_import_loadout_unknown_hull":"Cannot import loadout. You are not aware of this hull",
@@ -277,6 +283,9 @@
 
   "autofit_confirmed":"Autofit confirmed",
   "autofit_confirmed_purchased":"Autofit confirmed, purchased %s worth of ordnance",
+
+  "tooltip_diff_flux_stats": "This variant has different flux stats compared to your current variant.",
+  "tooltip_diff_weapon_groups": "This variant has a different weapon groups than your current variant.",
   # Ship Directory
   "default_directory_default_description":"Default Loadout",
   "default_directory_default_name":"Default",

@@ -27,10 +27,11 @@ import fleetkit.features.autofit.shipDirectory.ShipDirectoryService.getCoreAutof
 import fleetkit.features.autofit.shipDirectory.ShipDirectoryService.getLoadoutAutofitSpecsForShip
 import fleetkit.otherMods.starficz.*
 import fleetkit.otherMods.starficz.ReflectionUtilsSafe.safeInvoke
-import fleetkit.serialization.ClipboardMisc
-import fleetkit.serialization.MissingContent
-import fleetkit.serialization.variant.DataVariant.cloneVariant
-import fleetkit.serialization.variant.VariantSettings
+import fleetkit.serialization.content.MissingContent
+import fleetkit.serialization.core.ModHeader
+import fleetkit.serialization.entities.variant.DataVariant.clone
+import fleetkit.serialization.entities.variant.VariantSettings
+import fleetkit.serialization.io.ClipboardIO
 import fleetkit.ui.UIUtils
 import fleetkit.ui.customPanel.patterns.DialogPanel
 import fleetkit.util.api.VariantUtils
@@ -179,7 +180,7 @@ internal object AutofitPanel {
                 draggedPanel = ShipPreviewOverlayPlugin(draggedAutofitSpec!!.variant.createFleetMember(), selectorWidth, selectorWidth, manualScaleShipsToBetterFit = true).panel
 
             val screenPanel = UIFinder.getScreenPanel() ?: return
-            if (screenPanel.getChildrenCopy().find { it === draggedPanel } == null)
+            if (screenPanel.childrenCopy2.find { it === draggedPanel } == null)
                 screenPanel.addComponent(draggedPanel)
 
             draggedPanel!!.position.setXAlignOffset(Global.getSettings().mouseX.toFloat() - draggedPanel!!.width / 2f)
@@ -267,6 +268,7 @@ internal object AutofitPanel {
                 baseVariant.hullSpec,
                 coreEffectiveHullAutofitSpecs.size
             )
+
 
         // Combine core (with nulls) + loadout specs
         val combinedSpecs: List<AutofitSpec?> = coreEffectiveHullAutofitSpecs + loadoutEffectiveHullAutofitSpecs
@@ -656,34 +658,36 @@ internal object AutofitPanel {
                 if (applySModsButton?.isChecked == true && !FTSettings.forceAutofit &&
                     (selectorPlugin.autofitSpec!!.variant.sMods.any { it !in baseVariant.sMods } || selectorPlugin.autofitSpec!!.variant.sModdedBuiltIns.any { it !in baseVariant.sModdedBuiltIns })
                 ) {
-                    val (sModsToApply, bonusXpToGrant) = sModHandlerTemp(ship!!, baseVariant, selectorPlugin.autofitSpec!!.variant)
-                    if (sModsToApply.isEmpty())
-                        return@onClickRelease
+                    val (sModsToApply, bonusXpToGrant) = sModHandlerTemp(ship!!, baseVariant, selectorPlugin.autofitSpec!!.variant, Global.getSector().currentlyOpenMarket)
+                    if (sModsToApply.isNotEmpty()) {
+                        val dialog = DialogPanel(headerTitle = txt("dialog_apply_smods_title"))
+                        dialog.show(450f, 110f) { ui ->
+                            ui.addPara(
+                                txtPlural(
+                                    "dialog_apply_smods_desc",
+                                    sModsToApply.size,
+                                    sModsToApply.size,
+                                    bonusXpToGrant.toInt()
+                                ),
+                                0f
+                            ).setAlignment(Alignment.MID)
 
-                    val dialog = DialogPanel(headerTitle = txt("dialog_apply_smods_title"))
-                    dialog.show(450f, 110f) { ui ->
-                        ui.addPara(
-                            txtPlural(
-                                "dialog_apply_smods_desc",
-                                sModsToApply.size,
-                                sModsToApply.size,
-                                bonusXpToGrant.toInt()
-                            ),
-                            0f
-                        ).setAlignment(Alignment.MID)
-
-                        dialog.addActionButtons(
-                            confirmText = txt("yes"),
-                            cancelText = txt("no"),
-                            alignment = Alignment.MID
-                        )
-                    }
-                    dialog.onConfirm { ->
+                            dialog.addActionButtons(
+                                confirmText = txt("yes"),
+                                cancelText = txt("no"),
+                                alignment = Alignment.MID
+                            )
+                        }
+                        dialog.onConfirm { ->
+                            selectorPlugin.autofitSpec?.let {
+                                applyVariant(it, true)
+                            }
+                        }
+                    } else {
                         selectorPlugin.autofitSpec?.let {
-                            applyVariant(it, true)
+                            applyVariant(it)
                         }
                     }
-
                 } else {
                     selectorPlugin.autofitSpec?.let {
                         applyVariant(it)
@@ -734,7 +738,7 @@ internal object AutofitPanel {
 
                 val indexInMenu = index - coreEffectiveHullAutofitSpecs.size
 
-                val draggedVariant = cloneVariant(autofitPlugin.draggedAutofitSpec!!.variant, settings) // Copied to apply settings and ensure is variant that would be loaded if brought up later
+                val draggedVariant = autofitPlugin.draggedAutofitSpec!!.variant.clone(settings) // Copied to apply settings and ensure is variant that would be loaded if brought up later
 
                 if (FTSettings.autofitNoSModdedBuiltInWhenNotBuiltInMod) {
                     draggedVariant.sModdedBuiltIns.toList().forEach {
@@ -781,7 +785,7 @@ internal object AutofitPanel {
                         it.autofitSpec?.source != null && it.autofitSpec?.variant != null &&
                                 compareVariantContents(
                                     shipDirectory.getShip(shipVariantID)!!,
-                                    cloneVariant(it.autofitSpec!!.variant, settings) // Copied to apply settings
+                                    it.autofitSpec!!.variant.clone(settings) // Copied to apply settings
                                 )
                     })
                 } else {
@@ -820,7 +824,7 @@ internal object AutofitPanel {
                 Global.getSoundPlayer().playUISound("ui_button_pressed", 1f, 1f)
 
                 if (event.isCtrlDown) {//Copy variant to clipboard
-                    ClipboardMisc.saveVariantToClipboard(selectorPlugin.autofitSpec!!.variant, event.isShiftDown)
+                    ClipboardIO.saveToClipboard(selectorPlugin.autofitSpec!!.variant, event.isShiftDown)
                 }
             }
         }
@@ -1285,9 +1289,19 @@ internal object AutofitPanel {
 
                 val missingMods = mutableSetOf<Triple<String, String, String>>()
                 val haveModsEqVer = mutableSetOf<Triple<String, String, String>>()
+                val haveModsCeVer = mutableSetOf<Triple<String, String, String>>()
                 val haveModsDifVer = mutableSetOf<Triple<String, String, String>>()
 
                 for ((modId, modName, modVersion) in missingFromVariant.gameMods) {
+                    if (modId == ModHeader.STARSECTOR_ID) {
+                        if (Global.getSettings().gameVersion == modVersion)
+                            haveModsEqVer.add(Triple("", modName, modVersion))
+                        else if (Global.getSettings().gameVersion.substringBeforeLast('-') == modVersion.substringBeforeLast('-'))
+                            haveModsCeVer.add(Triple("", modName, modVersion))
+                        else
+                            haveModsDifVer.add(Triple("", modName, modVersion))
+                        continue
+                    }
                     val matchedMod = enabledMods.find { it.id == modId }
 
                     when {
@@ -1297,23 +1311,24 @@ internal object AutofitPanel {
                     }
                 }
 
-                if (missingMods.isNotEmpty()) {
-                    tooltip.addPara(txt("tooltip_required_mods_header"), 16f)
+                tooltip.addPara(txt("tooltip_required_header"), 16f)
 
-                    for ((modId, modName, modVersion) in missingMods) {
-                        tooltip.addPara(txt("tooltip_missing_mod", modName, modId, modVersion), Color.RED, 0f)
-                    }
-                    for ((modId, modName, modVersion) in haveModsDifVer) {
-                        tooltip.addPara(txt("tooltip_version_diff_mod", modName, modId, modVersion), Color.LIGHT_GRAY, 0f)
-                    }
-                    for ((modId, modName, modVersion) in haveModsEqVer) {
-                        tooltip.addPara(txt("tooltip_exact_mod", modName, modId, modVersion), 0f)
-                    }
+                for ((modId, modName, modVersion) in missingMods) {
+                    tooltip.addPara(txt("tooltip_missing_mod", modName, modId, modVersion), Color.RED, 0f)
+                }
+                for ((modId, modName, modVersion) in haveModsDifVer) {
+                    tooltip.addPara(txt("tooltip_version_diff_mod", modName, modId, modVersion), Color.LIGHT_GRAY, 0f)
+                }
+                for ((modId, modName, modVersion) in haveModsCeVer) {
+                    tooltip.addPara(txt("tooltip_compatible_mod", modName, modId, modVersion), 0f)
+                }
+                for ((modId, modName, modVersion) in haveModsEqVer) {
+                    tooltip.addPara(txt("tooltip_exact_mod", modName, modId, modVersion), 0f)
                 }
 
                 tooltip.addPara(
                     txt(
-                        "tooltip_failed_to_load",
+                        "tooltip_autofit_failed_to_load",
                         missingFromVariant.weaponIds,
                         missingFromVariant.weaponSlotIds,
                         missingFromVariant.wingIds,

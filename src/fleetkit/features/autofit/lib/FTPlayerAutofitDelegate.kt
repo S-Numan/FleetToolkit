@@ -4,6 +4,7 @@ import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.campaign.CargoAPI
 import com.fs.starfarer.api.campaign.CoreUIAPI
 import com.fs.starfarer.api.campaign.FactionAPI
+import com.fs.starfarer.api.campaign.SubmarketPlugin
 import com.fs.starfarer.api.campaign.econ.MarketAPI
 import com.fs.starfarer.api.campaign.econ.SubmarketAPI
 import com.fs.starfarer.api.combat.ShipAPI
@@ -19,7 +20,6 @@ import com.fs.starfarer.coreui.refit.FighterPickerDialog
 import com.fs.starfarer.coreui.refit.WeaponPickerDialog
 import com.fs.starfarer.loading.specs.BaseWeaponSpec
 import com.fs.starfarer.loading.specs.FighterWingSpec
-import com.fs.starfarer.loading.specs.HullVariantSpec
 import fleetkit.otherMods.starficz.ReflectionUtilsSafe.safeInvoke
 
 internal class FTPlayerAutofitDelegate(
@@ -30,173 +30,49 @@ internal class FTPlayerAutofitDelegate(
     private val shipDisplay: UIPanelAPI
 ) : AutofitPlugin.AutofitPluginDelegate {
 
-    private val fighters: MutableList<FighterPickerDialog.o> = ArrayList()
-    private val weapons: MutableList<WeaponPickerDialog.o> = ArrayList()
-    private val hullmods: MutableList<String> = if (Global.getSettings().isInCampaignState) {
-        faction.knownHullMods.toMutableList()
-    } else {
-        Global.getSettings().allHullModSpecs
-            .map { it.id }
-            .toMutableList()
-    }
+    private val fighters = ArrayList<FighterPickerDialog.o>()
+    private val weapons = ArrayList<WeaponPickerDialog.o>()
 
-    //When null, source is assumed to be from player cargo
-    private var market: MarketAPI? = null
+    private val hullmods: MutableList<String> =
+        if (Global.getSettings().isInCampaignState) faction.knownHullMods.toMutableList()
+        else Global.getSettings().allHullModSpecs.mapTo(ArrayList()) { it.id }
 
-    /*private val fighterSlotSources: MutableMap<Int, SubmarketAPI?> = mutableMapOf()
-    private val weaponSlotSources: MutableMap<String, SubmarketAPI?> = mutableMapOf()
-*/
-    fun setMarket(_market: MarketAPI) {
-        market = _market
-        //fighterSlotSources.clear()
-        //weaponSlotSources.clear()
+    // When this is null, the source is assumed to be from the player cargo
+    private var currentMarket: MarketAPI? = null
+
+    fun setMarket(market: MarketAPI) {
+        currentMarket = market
     }
 
     override fun fitFighterInSlot(index: Int, fighter: AutofitPlugin.AvailableFighter, variant: ShipVariantAPI) {
-        /*if(market != null && fighter.submarket != null) {//Came from a submarket
-            fighterSlotSources[index] = fighter.submarket//Set source submarket for this slot
-            playerCargo.credits.subtract(fighter.price)//Deduct credits
-        } else {//Did not come from a submarket. This most likely came from the player's cargo
-            fighterSlotSources[index] = null//Set source submarket to be null, as it didn't come from one.
-        }
-
-        fighter.quantity -= 1//Remove 1 from cargo
-        variant.setWingId(index, fighter.id)//Set on variant
-        */
-
-
-        //val slottedWeapons = ReflectionUtils.invoke(("getSlottedWeapons"), shipDisplay) as? Map<String, WeaponPickerDialog.o>
-        //val slottedFighters = ReflectionUtils.invoke(("getSlottedFighters"), shipDisplay) as? Map<String, FighterPickerDialog.o>
-        //if(slottedWeapons.size != 0) {
-        //    val apple = slottedWeapons.values.elementAt(0)
-        //}
-
-        //val wing = FighterPickerDialog.o(oFighter.quantity, oFighter.source, oFighter.wingSpec as FighterWingSpec, oFighter.id, oFighter.submarket as Submarket, coreUI)
-
-        val oFighter = fighters.find { it.id == fighter.id }
-        shipDisplay.safeInvoke(
-            "insertInFighterSlot", index//Fighter bay slot
-            , oFighter, false//Boolean: Clear Slot
-            , variant as HullVariantSpec
-        )
-
-        if (oFighter != null) {
-            if (oFighter.source.getNumFighters(oFighter.id) == 0) {
-                fighters.remove(oFighter)
-            }
-        }
-        //if(oFighter != null) {
-        //oFighter.quantity--
-        //}
-        //val slottedFighters = ReflectionUtils.invoke("getSlottedFighters", shipDisplay) as MutableMap<String, FighterPickerDialog.o?>
-        //slottedFighters.put("${variant.getHullVariantId()}_$index", oFighter)
-
+        val entry = fighter as FighterPickerDialog.o
+        // CoreAutofitPlugin skips entries with quantity <= 0, so the delegate has to count them down.
+        entry.quantity--
+        shipDisplay.safeInvoke("insertInFighterSlot", index, entry, false, variant)
     }
 
     override fun clearFighterSlot(index: Int, variant: ShipVariantAPI) {
-        /*val spec = variant.getWing(index)
-        if(spec == null) return
-
-        var foundSource = false
-        if(market != null) {
-            val sourceSubMarket = fighterSlotSources[index]
-            if(sourceSubMarket != null) {
-                playerCargo.credits.add(spec.baseValue * (1 + sourceSubMarket.tariff))
-                sourceSubMarket.cargo.addFighters(spec.id, 1)
-                foundSource = true
-            }
-        }
-        if(!foundSource) {
-            playerCargo.addFighters(spec.id, 1)
-        }
-
-        fighterSlotSources[index] = null
-        variant.setWingId(index, null)
-        */
-
-
-        shipDisplay.safeInvoke(
-            "clearFighterSlot", index//Fighter slot
-            , variant as HullVariantSpec
-        )
+        shipDisplay.safeInvoke("clearFighterSlot", index, variant)
     }
 
     override fun fitWeaponInSlot(slot: WeaponSlotAPI, weapon: AutofitPlugin.AvailableWeapon, variant: ShipVariantAPI) {
-        /*
-        if(market != null && weapon.submarket != null) {//Came from a submarket
-            weaponSlotSources[slot.id] = weapon.submarket
-            playerCargo.credits.subtract(weapon.price)
-        } else {
-            weaponSlotSources[slot.id] = null
-        }
-
-        weapon.quantity -= 1
-        variant.addWeapon(slot.id, weapon.id)*/
-
-        val oWeapon = weapons.find { it.id == weapon.id }
-        shipDisplay.safeInvoke(
-            "insertInSlot", slot//Weapon bay slot
-            , oWeapon, false//Clear slot
-            , variant as HullVariantSpec
-        )
-        if (oWeapon != null) {
-            if (oWeapon.source.getNumWeapons(oWeapon.id) == 0) {
-                weapons.remove(oWeapon)
-            }
-        }
-        /*if(oWeapon != null) {
-            oWeapon.quantity--
-        }*/
+        val entry = weapon as WeaponPickerDialog.o
+        entry.quantity--
+        shipDisplay.safeInvoke("insertInSlot", slot, entry, false, variant)
     }
 
     override fun clearWeaponSlot(slot: WeaponSlotAPI, variant: ShipVariantAPI) {
-        /*val spec = variant.getWeaponSpec(slot.id)
-        if(spec == null) return
-
-        var foundSource = false
-        if(market != null) {
-            val sourceSubMarket = weaponSlotSources[slot.id]
-            if(sourceSubMarket != null) {
-                playerCargo.credits.add(spec.baseValue * (1 + sourceSubMarket.tariff))
-                sourceSubMarket.cargo.addWeapons(spec.weaponId, 1)
-                foundSource = true
-            }
-        }
-        if(!foundSource) {
-            playerCargo.addWeapons(spec.weaponId, 1)
-        }
-
-        weaponSlotSources[slot.id] = null
-        variant.clearSlot(slot.id)*/
-
-        //val slottedFighters = ReflectionUtils.invoke(("getSlottedFighters"), shipDisplay) as? Map<String, FighterPickerDialog.o>
-        /*val slottedWeapons = ReflectionUtils.invoke(("getSlottedWeapons"), shipDisplay) as? Map<String, WeaponPickerDialog.o>
-
-        if(!slottedWeapons.isNullOrEmpty()) {
-            val weapon = slottedWeapons.get(variant.hullVariantId + "_" + slot.id)
-            if(weapon == null) { Global.getLogger(this.javaClass).info("wep was null") }
-            else {
-                val thisWeapon = weapons.find { it.id == weapon.id && it.submarket.specId == weapon.submarket?.specId}
-                if(thisWeapon!=null) {
-                    thisWeapon.quantity++
-                }
-            }
-        }*/
-
-        shipDisplay.safeInvoke(
-            "clearSlot", slot//Weapon slot
-            , variant as HullVariantSpec
-        )
-
-        //weapon.quantity++
+        shipDisplay.safeInvoke("clearSlot", slot, variant)
     }
 
-    override fun getAvailableWeapons(): List<AutofitPlugin.AvailableWeapon> {
-        return weapons.toList()
-    }
+    override fun getAvailableWeapons(): List<AutofitPlugin.AvailableWeapon> = weapons.toList()
+
+    override fun getAvailableFighters(): List<AutofitPlugin.AvailableFighter> = fighters.toList()
 
     fun addAvailableWeapon(weaponSpec: WeaponSpecAPI, count: Int, cargo: CargoAPI, submarket: SubmarketAPI?) {
-        val weap = WeaponPickerDialog.o(
+        if (submarket != null && !isBuyable(submarket, CargoAPI.CargoItemType.WEAPONS, weaponSpec.weaponId)) return
+
+        val entry = WeaponPickerDialog.o(
             count,
             cargo,
             weaponSpec as BaseWeaponSpec,
@@ -205,21 +81,19 @@ internal class FTPlayerAutofitDelegate(
             coreUI
         )
 
-        if (submarket == null) {//Player cargo
-            weapons.add(0, weap)//Put first
-        } else {//Submarket
-            if (!submarket.plugin.isFreeTransfer)
-                weap.setPrice(weaponSpec.baseValue * (1 + submarket.tariff))
-            weapons.add(weap)//Put last
+        if (submarket == null) {
+            weapons.add(0, entry) // Player cargo first
+        } else {
+            // setPrice applies the submarket tariff and rounds; free-transfer submarkets end up at 0.
+            entry.setPrice(weaponSpec.baseValue * shipWeaponBuyPriceMult)
+            weapons.add(entry)
         }
     }
 
-    override fun getAvailableFighters(): List<AutofitPlugin.AvailableFighter> {
-        return fighters.toList()
-    }
-
     fun addAvailableFighter(fighterSpec: FighterWingSpecAPI, count: Int, cargo: CargoAPI, submarket: SubmarketAPI?) {
-        val wing = FighterPickerDialog.o(
+        if (submarket != null && !isBuyable(submarket, CargoAPI.CargoItemType.FIGHTER_CHIP, fighterSpec.id)) return
+
+        val entry = FighterPickerDialog.o(
             count,
             cargo,
             fighterSpec as FighterWingSpec,
@@ -228,55 +102,39 @@ internal class FTPlayerAutofitDelegate(
             coreUI
         )
 
-        if (submarket == null) {//Player cargo
-            fighters.add(0, wing)//Put first
-        } else {//Submarket
-            if (!submarket.plugin.isFreeTransfer)
-                wing.setPrice(fighterSpec.baseValue * (1 + submarket.tariff))
-            fighters.add(wing)//Put last
+        if (submarket == null) {
+            fighters.add(0, entry)
+        } else {
+            entry.setPrice(fighterSpec.baseValue * shipWeaponBuyPriceMult)
+            fighters.add(entry)
         }
     }
 
-    override fun isPriority(weapon: WeaponSpecAPI): Boolean {
-        //return faction.isWeaponPriority(weapon.weaponId)
-        return false
+    private val shipWeaponBuyPriceMult: Float
+        get() = Global.getSettings().getFloat("shipWeaponBuyPriceMult")
+
+    private fun isBuyable(submarket: SubmarketAPI, type: CargoAPI.CargoItemType, id: String): Boolean {
+        val stack = Global.getFactory().createCargoStack(type, id, null)
+        return !submarket.plugin.isIllegalOnSubmarket(stack, SubmarketPlugin.TransferAction.PLAYER_BUY)
     }
 
-    override fun isPriority(wing: FighterWingSpecAPI): Boolean {
-        //return faction.isFighterPriority(wing.id)
-        return false
-    }
+    override fun isPriority(weapon: WeaponSpecAPI): Boolean = false
+    override fun isPriority(wing: FighterWingSpecAPI): Boolean = false
 
-    override fun getAvailableHullmods(): MutableList<String> {
-        return hullmods
-    }
+    override fun getAvailableHullmods(): MutableList<String> = hullmods
 
     override fun syncUIWithVariant(variant: ShipVariantAPI) {}
-    override fun getShip(): ShipAPI {
-        //throw UnsupportedOperationException("Not implemented1")
-        return ship
-    }
 
-    override fun getFaction(): FactionAPI {
-        return faction
-    }
+    override fun getShip(): ShipAPI = ship
+    override fun getFaction(): FactionAPI = faction
+    override fun getMarket(): MarketAPI? = currentMarket
+    override fun getFleetMember(): FleetMemberAPI = fleetMember
 
     override fun isAllowSlightRandomization(): Boolean = false
-    override fun isPlayerCampaignRefit(): Boolean = true//If in campaign, true. If not, false?
-    override fun canAddRemoveHullmodInPlayerCampaignRefit(modId: String): Boolean {//If this mod can be removed at this time.
-        //if (market != null) {
-        //     return true
-        // } else {
-        val mod = Global.getSettings().getHullModSpec(modId) ?: return false
-        return mod.effect.canBeAddedOrRemovedNow(ship, market, coreUI.tradeMode)
-        //}
-    }
+    override fun isPlayerCampaignRefit(): Boolean = true
 
-    override fun getMarket(): MarketAPI? {
-        return market
-    }
-
-    override fun getFleetMember(): FleetMemberAPI {
-        return fleetMember
+    override fun canAddRemoveHullmodInPlayerCampaignRefit(modId: String): Boolean {
+        val spec = Global.getSettings().getHullModSpec(modId) ?: return false
+        return spec.effect.canBeAddedOrRemovedNow(ship, currentMarket, coreUI.tradeMode)
     }
 }
