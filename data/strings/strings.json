@@ -269,7 +269,7 @@
   "cannot_apply_smod_lack_knowledge": "No S-Mods were applied. Missing required hullmod blueprints.",
   "cannot_apply_smod_lack_mod": "No S-Mods were applied. Some hullmods do not exist.",
   "cannot_apply_smod_lack_item": "No S-Mods were applied. Missing required items.",
-  "cannot_apply_smod_lack_dock": "Some S-Mods cannot be applied in this context. Try legally docking at a market.",
+  "cannot_apply_smod_lack_dock": "No S-Mods were applied. Some hullmods require docking at a market.",
   "cannot_apply_smod_no_build_in": "No S-Mods were applied. Some hullmods cannot be built in.",
 
   "failed_to_import_loadout":"Failed to import loadout. Could not find hullId '%s'",
