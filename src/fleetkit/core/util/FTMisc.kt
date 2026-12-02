@@ -3,6 +3,7 @@ package fleetkit.core.util
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.campaign.SpecialItemData
 import com.fs.starfarer.api.campaign.comm.IntelInfoPlugin
+import com.fs.starfarer.api.campaign.econ.MarketAPI
 import com.fs.starfarer.api.combat.ShipAPI
 import com.fs.starfarer.api.combat.ShipVariantAPI
 import com.fs.starfarer.api.impl.campaign.HullModItemManager
@@ -583,12 +584,12 @@ internal object FTMisc {
     fun sModHandlerTemp(
         ship: ShipAPI,
         baseVariant: ShipVariantAPI,
-        loadout: ShipVariantAPI
+        loadout: ShipVariantAPI,
+        market: MarketAPI? = null,
     ): Pair<List<String>, Float> {
         val sector = Global.getSector() ?: return NO_SMODS
         val coreUI = UIFinder.getCoreUI() ?: return NO_SMODS
         val settings = Global.getSettings()
-        val market = sector.currentlyOpenMarket
         val baseBuiltIns = baseVariant.hullSpec.builtInMods
 
         val currentSMods = (baseVariant.sMods + baseVariant.sModdedBuiltIns).toSet()

@@ -4,6 +4,7 @@ import com.fs.starfarer.api.GameState
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.campaign.CampaignFleetAPI
 import com.fs.starfarer.api.campaign.SectorAPI
+import com.fs.starfarer.api.campaign.econ.MarketAPI
 import com.fs.starfarer.api.combat.ShipAPI
 import com.fs.starfarer.api.combat.ShipVariantAPI
 import com.fs.starfarer.api.fleet.FleetMemberAPI
@@ -121,7 +122,7 @@ internal object AutofitApplier {
 
         collectAvailableItems(delegate, sector, coreUI, allowCargo, allowStorage, allowMarket, allowBlackMarket)
 
-        val appliedSMods = applySMods && applyRequestedSMods(ship, baseVariant, loadout)
+        val appliedSMods = applySMods && applyRequestedSMods(ship, baseVariant, loadout, delegate.market)
 
         auto.doFit(baseVariant, loadout, 0, delegate)
         fitModuleHullmods(baseVariant, loadout, auto, delegate)
@@ -206,8 +207,8 @@ internal object AutofitApplier {
     }
 
     /** Returns true if s-mods were applied. sModHandlerTemp validates everything up front. */
-    private fun applyRequestedSMods(ship: ShipAPI, baseVariant: ShipVariantAPI, loadout: ShipVariantAPI): Boolean {
-        val (sModsToApply, bonusXpToGrant) = sModHandlerTemp(ship, baseVariant, loadout)
+    private fun applyRequestedSMods(ship: ShipAPI, baseVariant: ShipVariantAPI, loadout: ShipVariantAPI, market: MarketAPI?): Boolean {
+        val (sModsToApply, bonusXpToGrant) = sModHandlerTemp(ship, baseVariant, loadout, market)
         if (sModsToApply.isEmpty()) return false
 
         sModsToApply.forEach { modId ->

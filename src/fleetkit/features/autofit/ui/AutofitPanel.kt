@@ -658,7 +658,7 @@ internal object AutofitPanel {
                 if (applySModsButton?.isChecked == true && !FTSettings.forceAutofit &&
                     (selectorPlugin.autofitSpec!!.variant.sMods.any { it !in baseVariant.sMods } || selectorPlugin.autofitSpec!!.variant.sModdedBuiltIns.any { it !in baseVariant.sModdedBuiltIns })
                 ) {
-                    val (sModsToApply, bonusXpToGrant) = sModHandlerTemp(ship!!, baseVariant, selectorPlugin.autofitSpec!!.variant)
+                    val (sModsToApply, bonusXpToGrant) = sModHandlerTemp(ship!!, baseVariant, selectorPlugin.autofitSpec!!.variant, Global.getSector().currentlyOpenMarket)
                     if (sModsToApply.isNotEmpty()) {
                         val dialog = DialogPanel(headerTitle = txt("dialog_apply_smods_title"))
                         dialog.show(450f, 110f) { ui ->
