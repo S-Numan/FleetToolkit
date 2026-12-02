@@ -73,9 +73,8 @@ internal object AutofitApplier {
 
                 val interaction = sector.campaignUI?.currentInteractionDialog
                 //Add market to delegate if present
-                if (interaction != null && interaction.interactionTarget != null && interaction.interactionTarget.market != null) {
+                if (interaction?.interactionTarget?.market != null)
                     delegate.setMarket(interaction.interactionTarget.market)
-                }
 
                 //Strip items off ship first if in campaign. Both so they can be used by the autofitplugin, and so if using forceAutofit, the things on the ship aren't erased.
                 val auto: CoreAutofitPlugin = CoreAutofitPlugin(fleetMember.fleetData.commander).apply { random = Random() }

@@ -4,6 +4,7 @@ import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.campaign.CargoAPI
 import com.fs.starfarer.api.campaign.CoreUIAPI
 import com.fs.starfarer.api.campaign.FactionAPI
+import com.fs.starfarer.api.campaign.SubmarketPlugin
 import com.fs.starfarer.api.campaign.econ.MarketAPI
 import com.fs.starfarer.api.campaign.econ.SubmarketAPI
 import com.fs.starfarer.api.combat.ShipAPI
@@ -196,6 +197,11 @@ internal class FTPlayerAutofitDelegate(
     }
 
     fun addAvailableWeapon(weaponSpec: WeaponSpecAPI, count: Int, cargo: CargoAPI, submarket: SubmarketAPI?) {
+        if (submarket != null) { // Stop if this is not buyable
+            val stack = Global.getFactory().createCargoStack(CargoAPI.CargoItemType.WEAPONS, weaponSpec.weaponId, null)
+            if (submarket.plugin.isIllegalOnSubmarket(stack, SubmarketPlugin.TransferAction.PLAYER_BUY)) return
+        }
+
         val weap = WeaponPickerDialog.o(
             count,
             cargo,
@@ -219,6 +225,11 @@ internal class FTPlayerAutofitDelegate(
     }
 
     fun addAvailableFighter(fighterSpec: FighterWingSpecAPI, count: Int, cargo: CargoAPI, submarket: SubmarketAPI?) {
+        if (submarket != null) { // Stop if this is not buyable
+            val stack = Global.getFactory().createCargoStack(CargoAPI.CargoItemType.FIGHTER_CHIP, fighterSpec.id, null)
+            if (submarket.plugin.isIllegalOnSubmarket(stack, SubmarketPlugin.TransferAction.PLAYER_BUY)) return
+        }
+
         val wing = FighterPickerDialog.o(
             count,
             cargo,
