@@ -2,6 +2,8 @@
 - Fix possible crash on loading a save transfer.
 - Greatly improve the Simulated Battle, allowing it to work in any context and be more stable overall.
 - Completely remake compressed strings to compress fleets/members/officers/variants into a smaller size. Backwards compatability for the older format is still kept.
+- Fixed autofit logic pricing issues, most notably in survival mode.
+- Fixed autofit logic being able to buy weapons and wings from non-accessible military markets.
 
 # 2.0.1
 - Fix captain picker dialog copy.
