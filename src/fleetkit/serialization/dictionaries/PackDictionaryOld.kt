@@ -7,7 +7,7 @@ import fleetkit.serialization.core.ByteBuffers
  *
  * NEVER edit this once codes have shipped. Make a new version instead.
  */
-object PackDictionaryOld {
+internal object PackDictionaryOld {
     /** Builds a dictionary from strings ordered least common -> most common. Max 32 KB. */
     fun build(strings: List<String>): ByteArray {
         val out = ByteBuffers.Out()
