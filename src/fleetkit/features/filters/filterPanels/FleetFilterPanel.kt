@@ -113,7 +113,8 @@ class FleetFilterPanel(
         if (textField.hasFocus() || !textField.enabled) {
             if (textField.text != defaultText) { // On focus
                 //Unfocus textField if mouse is inside fleetPanel
-                if (Global.getSettings().mouseX > fleetTab.fleetPanel.x) {
+                val fleetPanelX = fleetTab.fleetPanel?.x ?: 0f
+                if (Global.getSettings().mouseX > fleetPanelX) {
                     if (textField.enabled && textField.hasFocus()) {
                         //ReflectionMisc.updateFleetPanelContents()
                         textField.safeInvoke("releaseFocus", null)
@@ -185,9 +186,9 @@ class FleetFilterPanel(
     }
 
     private fun filterFleetGrid() {
-        if (textField.text.isBlank() || textField.text == defaultText) return
+        if (textField.text.isBlank() || textField.text == defaultText || fleetTab.fleetPanel == null) return
 
-        val fleetGrid = fleetTab.fleetPanel.findChildWithMethod("removeItem") ?: return
+        val fleetGrid = fleetTab.fleetPanel!!.findChildWithMethod("removeItem") ?: return
 
         @Suppress("UNCHECKED_CAST")
         val items = fleetGrid.safeInvoke("getItems") as? List<UIPanelAPI?> ?: return

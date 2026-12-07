@@ -38,7 +38,7 @@ internal class CampaignFleetScreenFilter : EveryFrameScript {
         }
 
         val fleetTab = BoxedFleetTab.get() ?: return
-        val fleetPanel = fleetTab.fleetPanel
+        val fleetPanel = fleetTab.fleetPanel ?: return
 
         //On fleet panel appearing
         if (filterPanel == null) {
