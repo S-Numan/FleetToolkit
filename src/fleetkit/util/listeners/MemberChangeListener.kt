@@ -47,14 +47,23 @@ internal class MemberChangeTracker {
     private var lastMembers: Set<FleetMemberAPI> = emptySet()
 
     fun getChangedMembers(): List<MemberChange> {
+        if (Global.getCurrentState() != GameState.CAMPAIGN) return emptyList()
         val fleetData = Global.getSector().playerFleet?.fleetData ?: return emptyList()
 
-        val current = HashSet<FleetMemberAPI>()
-        fleetData.membersListCopy.filterNotNullTo(current)
-        // The fleet screen removes a picked-up ship from FleetData, so keep counting it in that situation.
-        heldOnFleetScreen()?.let(current::add)
+        val members = fleetData.membersListCopy
+        val held = heldOnFleetScreen() // The fleet screen removes a picked-up ship from FleetData, so keep counting it in that situation.
 
-        if (current == lastMembers) return emptyList()
+        // Same size and every member already known means no change.
+        val size = members.size + if (held != null && held !in members) 1 else 0
+        if (size == lastMembers.size &&
+            (held == null || held in lastMembers) &&
+            members.all { it == null || it in lastMembers }
+        ) return emptyList()
+
+        val current = HashSet<FleetMemberAPI>(members.size + 1)
+        members.filterNotNullTo(current)
+        held?.let(current::add)
+        if (current == lastMembers) return emptyList() // the size estimate can be off when the list holds nulls
 
         val previous = lastMembers
         lastMembers = current
@@ -70,7 +79,8 @@ internal class MemberChangeTracker {
     }
 
     private fun heldOnFleetScreen(): FleetMemberAPI? {
-        if (Global.getSector().campaignUI?.getActualCurrentTab() != CoreUITabId.FLEET) return null
+        val ui = Global.getSector().campaignUI ?: return null
+        if (ui.getActualCurrentTab() != CoreUITabId.FLEET) return null
         return BoxedFleetTab.get()?.getPickedUpMember()
     }
 }
