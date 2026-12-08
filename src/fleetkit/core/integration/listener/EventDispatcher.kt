@@ -233,13 +233,11 @@ internal class EventDispatcher : EveryFrameScript {
     private var lastDevMode: Boolean = false
 
     override fun advance(amount: Float) {
-        if (Global.getSector()!!.isPaused) {
-            val officerChanges = officerTracker.getChangedAssignments()
-            OfficerChangeEvents.notify(officerChanges)
+        val officerChanges = officerTracker.getChangedAssignments()
+        OfficerChangeEvents.notify(officerChanges)
 
-            val memberChanges = memberTracker.getChangedMembers()
-            MemberChangeEvents.notify(memberChanges)
-        }
+        val memberChanges = memberTracker.getChangedMembers()
+        MemberChangeEvents.notify(memberChanges)
 
         //Detect DevMode change
         val currentDevMode = Global.getSettings().isDevMode

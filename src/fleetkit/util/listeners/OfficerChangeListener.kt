@@ -34,6 +34,7 @@ object OfficerChangeEvents {
     fun hasListener(listener: OfficerChangeListener) = listener in listeners
     fun hasListenerOfClass(clazz: Class<out OfficerChangeListener>) = listeners.any { clazz.isInstance(it) }
 
+    /** Call from ModPlugin.onNewGame/onGameLoad as this object outlives a save. */
     internal fun clearAll() = listeners.clear()
 
     internal fun notify(change: OfficerChange) {
