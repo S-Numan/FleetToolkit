@@ -1,13 +1,10 @@
 package fleetkit.util.listeners
 
+import com.fs.starfarer.api.GameState
 import com.fs.starfarer.api.Global
-import com.fs.starfarer.api.campaign.CoreUITabId
 import com.fs.starfarer.api.characters.PersonAPI
 import com.fs.starfarer.api.fleet.FleetMemberAPI
-import org.magiclib.util.api.getActualCurrentTab
-import org.magiclib.util.reflection.boxed.BoxedFleetTab
-import java.util.Collections
-import java.util.IdentityHashMap
+import com.fs.starfarer.campaign.fleet.FleetData
 import java.util.WeakHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -27,7 +24,6 @@ object OfficerChangeEvents {
     private val listeners = CopyOnWriteArrayList<OfficerChangeListener>()
     private val log = Global.getLogger(OfficerChangeEvents::class.java)
 
-    //fun getListeners(): List<OfficerChangeListener> = listeners.toList()
     fun addListener(listener: OfficerChangeListener) { listeners.addIfAbsent(listener) }
     fun removeListener(listener: OfficerChangeListener) { listeners.remove(listener) }
     fun removeListenerOfClass(clazz: Class<out OfficerChangeListener>) { listeners.removeAll { clazz.isInstance(it) } }
@@ -51,38 +47,49 @@ object OfficerChangeEvents {
 }
 
 internal class OfficerChangeTracker {
-    private val lastCaptain = WeakHashMap<FleetMemberAPI, PersonAPI?>()
-    private var lastPresent: Set<FleetMemberAPI> = emptySet()
+    /** Last captain seen on a member and the poll it was last seen on. */
+    private class Seen(var captain: PersonAPI?, var tick: Long)
 
-    fun getChangedAssignments(): List<OfficerChange> {
-        val fleetData = Global.getSector()?.playerFleet?.fleetData ?: return emptyList()
+    private val seen = WeakHashMap<FleetMemberAPI, Seen>()
+    private var tick = 0L
 
-        val present = HashSet<FleetMemberAPI>()
+    fun getChangedAssignments(members: List<FleetMemberAPI>): List<OfficerChange> {
+        if (Global.getCurrentState() != GameState.CAMPAIGN) return emptyList()
+
+        val now = ++tick
         var changed: MutableList<OfficerChange>? = null
 
-        for (member in fleetData.membersListCopy) {
-            if (member == null) continue
-            present += member
-
+        for (member in members) {
             val current = member.captain
-            val previous = lastCaptain[member]
-            lastCaptain[member] = current
+            val entry = seen[member]
 
+            if (entry == null) {
+                seen[member] = Seen(current, now)
+                if (current.isDefaultOrNull()) continue
+                (changed ?: mutableListOf<OfficerChange>().also { changed = it })
+                    .add(OfficerChange(member, null, current, newMember = true))
+                continue
+            }
+
+            val wasPresent = entry.tick == now - 1
+            entry.tick = now
+
+            val previous = entry.captain
             if (previous === current) continue
-            if (current.isDefaultOrNull() && previous.isDefaultOrNull()) continue
+            entry.captain = current
+            if (previous.isDefaultOrNull() && current.isDefaultOrNull()) continue
 
-            if (changed == null) changed = mutableListOf()
-            changed += OfficerChange(member, previous, current, newMember = member !in lastPresent)
+            (changed ?: mutableListOf<OfficerChange>().also { changed = it })
+                .add(OfficerChange(member, previous, current, newMember = !wasPresent))
         }
 
-        lastPresent = present
         return changed ?: emptyList()
     }
 
-    fun reset() {
-        lastCaptain.clear()
-        lastPresent = emptySet()
-        getChangedAssignments()
+    fun reset(members: List<FleetMemberAPI>) {
+        seen.clear()
+        tick = 0L
+        getChangedAssignments(members)
     }
 
     private fun PersonAPI?.isDefaultOrNull() = this == null || isDefault

@@ -37,6 +37,7 @@ import fleetkit.util.listeners.OfficerChangeEvents
 import fleetkit.util.listeners.OfficerChangeTracker
 import org.lazywizard.console.Console
 import org.magiclib.util.MagicIncompatibleHullmods
+import org.magiclib.util.api.getActualCurrentTab
 import org.magiclib.util.taskscheduler.CombatTaskScheduler
 import org.magiclib.util.taskscheduler.SectorTaskScheduler
 
@@ -185,8 +186,9 @@ internal class EventDispatcher : EveryFrameScript {
 
             MakeSaveRemovable.onGameLoad()
 
-            officerTracker.reset()
-            memberTracker.reset()
+            val members = Global.getSector().playerFleet?.fleetData?.membersListCopy ?: emptyList()
+            officerTracker.reset(members)
+            memberTracker.reset(members)
 
             CommanderShuttle.onGameLoad(newGame)
 
@@ -233,11 +235,14 @@ internal class EventDispatcher : EveryFrameScript {
     private var lastDevMode: Boolean = false
 
     override fun advance(amount: Float) {
-        val officerChanges = officerTracker.getChangedAssignments()
-        OfficerChangeEvents.notify(officerChanges)
+        val members = Global.getSector().playerFleet?.fleetData?.membersListCopy
+        if (members != null) {
+            val officerChanges = officerTracker.getChangedAssignments(members)
+            OfficerChangeEvents.notify(officerChanges)
 
-        val memberChanges = memberTracker.getChangedMembers()
-        MemberChangeEvents.notify(memberChanges)
+            val memberChanges = memberTracker.getChangedMembers(members)
+            MemberChangeEvents.notify(memberChanges)
+        }
 
         //Detect DevMode change
         val currentDevMode = Global.getSettings().isDevMode

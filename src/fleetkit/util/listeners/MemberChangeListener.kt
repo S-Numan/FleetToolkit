@@ -4,6 +4,7 @@ import com.fs.starfarer.api.GameState
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.campaign.CoreUITabId
 import com.fs.starfarer.api.fleet.FleetMemberAPI
+import com.fs.starfarer.campaign.fleet.FleetData
 import org.magiclib.util.api.getActualCurrentTab
 import org.magiclib.util.reflection.boxed.BoxedFleetTab
 import java.util.concurrent.CopyOnWriteArrayList
@@ -46,24 +47,20 @@ object MemberChangeEvents {
 internal class MemberChangeTracker {
     private var lastMembers: Set<FleetMemberAPI> = emptySet()
 
-    fun getChangedMembers(): List<MemberChange> {
+    fun getChangedMembers(members: List<FleetMemberAPI>): List<MemberChange> {
         if (Global.getCurrentState() != GameState.CAMPAIGN) return emptyList()
-        val fleetData = Global.getSector().playerFleet?.fleetData ?: return emptyList()
 
-        val members = fleetData.membersListCopy
-        val held = heldOnFleetScreen() // The fleet screen removes a picked-up ship from FleetData, so keep counting it in that situation.
+        val held = heldOnFleetScreen()?.takeIf { it !in members }// The fleet screen removes a picked-up ship from FleetData, so keep counting it in that situation.
 
         // Same size and every member already known means no change.
-        val size = members.size + if (held != null && held !in members) 1 else 0
-        if (size == lastMembers.size &&
+        if (members.size + (if (held != null) 1 else 0) == lastMembers.size &&
             (held == null || held in lastMembers) &&
-            members.all { it == null || it in lastMembers }
+            members.all { it in lastMembers }
         ) return emptyList()
 
         val current = HashSet<FleetMemberAPI>(members.size + 1)
-        members.filterNotNullTo(current)
+        current.addAll(members)
         held?.let(current::add)
-        if (current == lastMembers) return emptyList() // the size estimate can be off when the list holds nulls
 
         val previous = lastMembers
         lastMembers = current
@@ -73,9 +70,9 @@ internal class MemberChangeTracker {
         }
     }
 
-    fun reset() {
+    fun reset(members: List<FleetMemberAPI>) {
         lastMembers = emptySet()
-        getChangedMembers()
+        getChangedMembers(members)
     }
 
     private fun heldOnFleetScreen(): FleetMemberAPI? {
