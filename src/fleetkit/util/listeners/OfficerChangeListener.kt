@@ -6,104 +6,83 @@ import com.fs.starfarer.api.characters.PersonAPI
 import com.fs.starfarer.api.fleet.FleetMemberAPI
 import org.magiclib.util.api.getActualCurrentTab
 import org.magiclib.util.reflection.boxed.BoxedFleetTab
+import java.util.Collections
+import java.util.IdentityHashMap
+import java.util.WeakHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
+data class OfficerChange(
+    val member: FleetMemberAPI,
+    val previous: PersonAPI?,
+    val current: PersonAPI?,
+    /** True when the member was not in the fleet on the previous poll. */
+    val newMember: Boolean
+)
+
 fun interface OfficerChangeListener {
-    fun onOfficerAssignmentChanged(change: OfficerChangeTracker.OfficerChange)
+    fun onOfficerAssignmentChanged(change: OfficerChange)
 }
 
 object OfficerChangeEvents {
     private val listeners = CopyOnWriteArrayList<OfficerChangeListener>()
-    fun getListeners(): List<OfficerChangeListener> = listeners.toList()
+    private val log = Global.getLogger(OfficerChangeEvents::class.java)
 
-    fun addListener(listener: OfficerChangeListener) {
-        listeners += listener
+    //fun getListeners(): List<OfficerChangeListener> = listeners.toList()
+    fun addListener(listener: OfficerChangeListener) { listeners.addIfAbsent(listener) }
+    fun removeListener(listener: OfficerChangeListener) { listeners.remove(listener) }
+    fun removeListenerOfClass(clazz: Class<out OfficerChangeListener>) { listeners.removeAll { clazz.isInstance(it) } }
+    fun hasListener(listener: OfficerChangeListener) = listener in listeners
+    fun hasListenerOfClass(clazz: Class<out OfficerChangeListener>) = listeners.any { clazz.isInstance(it) }
+
+    internal fun clearAll() = listeners.clear()
+
+    internal fun notify(change: OfficerChange) {
+        for (listener in listeners) {
+            try {
+                listener.onOfficerAssignmentChanged(change)
+            } catch (e: Exception) {
+                log.error("Officer change listener ${listener.javaClass.name} failed", e)
+            }
+        }
     }
 
-    fun removeListener(listener: OfficerChangeListener) {
-        listeners -= listener
-    }
-
-    fun removeListenerOfClass(clazz: Class<out OfficerChangeListener>) {
-        listeners.removeAll { clazz.isInstance(it) }
-    }
-
-    fun hasListener(listener: OfficerChangeListener): Boolean {
-        return listener in listeners
-    }
-
-    fun hasListenerOfClass(clazz: Class<out OfficerChangeListener>): Boolean {
-        return listeners.any { clazz.isInstance(it) }
-    }
-
-    internal fun clearAll() {
-        listeners.clear()
-    }
-
-    fun notify(change: OfficerChangeTracker.OfficerChange) =
-        listeners.forEach { it.onOfficerAssignmentChanged(change) }
-
-    fun notify(changes: Iterable<OfficerChangeTracker.OfficerChange>) {
-        changes.forEach { notify(it) }
-    }
+    internal fun notify(changes: Iterable<OfficerChange>) = changes.forEach(::notify)
 }
 
-class OfficerChangeTracker {
-    data class OfficerChange(
-        val member: FleetMemberAPI,
-        val previous: PersonAPI?,
-        val current: PersonAPI?,
-        val newMember: Boolean // Is true if this officer change was activated by a new member being added to the fleet, otherwise false.
-    )
-
-    private val lastAssignments = mutableMapOf<String, PersonAPI?>()
-
-    private val changed = mutableListOf<OfficerChange>()
-
-    private var justPickedUpMember = false
+internal class OfficerChangeTracker {
+    private val lastCaptain = WeakHashMap<FleetMemberAPI, PersonAPI?>()
+    private var lastPresent: Set<FleetMemberAPI> = emptySet()
 
     fun getChangedAssignments(): List<OfficerChange> {
-        val fleet = Global.getSector()?.playerFleet ?: return emptyList()
-        if (fleet.fleetData == null) return emptyList()
+        val fleetData = Global.getSector()?.playerFleet?.fleetData ?: return emptyList()
 
-        changed.clear()
+        val present = HashSet<FleetMemberAPI>()
+        var changed: MutableList<OfficerChange>? = null
 
-        for (member in fleet.fleetData.membersListCopy) {
+        for (member in fleetData.membersListCopy) {
             if (member == null) continue
+            present += member
 
             val current = member.captain
-            val previous = lastAssignments[member.id]
+            val previous = lastCaptain[member]
+            lastCaptain[member] = current
 
-            if (previous !== current) {
-                val currentIsDefault = current?.isDefault != false
-                val previousIsNull = previous == null
-                val previousIsDefault = previous?.isDefault != false
+            if (previous === current) continue
+            if (current.isDefaultOrNull() && previous.isDefaultOrNull()) continue
 
-                if (!(currentIsDefault && previousIsDefault)) {
-                    if (!justPickedUpMember)
-                        changed.add(OfficerChange(member, previous, current, previousIsNull))
-                }
-            }
-
-            lastAssignments[member.id] = current
+            if (changed == null) changed = mutableListOf()
+            changed += OfficerChange(member, previous, current, newMember = member !in lastPresent)
         }
 
-        val currentIds = HashSet<String>(fleet.fleetData.membersListCopy.size)
-        for (member in fleet.fleetData.membersListCopy) {
-            currentIds.add(member.id)
-        }
-        lastAssignments.keys.retainAll(currentIds)
-
-        // Picking up and putting down a member in the fleet screen would be considered an officer change by default, this prevents that
-        if (Global.getSector()?.campaignUI?.getActualCurrentTab() == CoreUITabId.FLEET)
-            justPickedUpMember = BoxedFleetTab.get()?.getPickedUpMember() != null
-
-        return changed
+        lastPresent = present
+        return changed ?: emptyList()
     }
 
     fun reset() {
-        lastAssignments.clear()
-        changed.clear()
+        lastCaptain.clear()
+        lastPresent = emptySet()
         getChangedAssignments()
     }
+
+    private fun PersonAPI?.isDefaultOrNull() = this == null || isDefault
 }
