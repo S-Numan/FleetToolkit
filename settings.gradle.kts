@@ -78,7 +78,7 @@ val javaVersion = 17
 //When set to true, .java and .kt source files will be bundled with your jar. This will provide people
 //with real javadocs/comments when viewing things from your mod within their IDE. Does increase the jar size.
 //You should set this to "true" if you expect other people to add your mod as a dependency
-val isLibrary = false
+val isLibrary = true
 
 
 //Community API Docs. Note that downloading the community api docs requires git to be installed on your system.
