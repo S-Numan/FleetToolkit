@@ -186,9 +186,8 @@ internal class EventDispatcher : EveryFrameScript {
 
             MakeSaveRemovable.onGameLoad()
 
-            val members = Global.getSector().playerFleet?.fleetData?.membersListCopy ?: emptyList()
-            officerTracker.reset(members)
-            memberTracker.reset(members)
+            officerTracker.reset()
+            memberTracker.reset()
 
             CommanderShuttle.onGameLoad(newGame)
 

@@ -4,7 +4,6 @@ import com.fs.starfarer.api.GameState
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.characters.PersonAPI
 import com.fs.starfarer.api.fleet.FleetMemberAPI
-import com.fs.starfarer.campaign.fleet.FleetData
 import java.util.WeakHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -53,10 +52,15 @@ internal class OfficerChangeTracker {
     private val seen = WeakHashMap<FleetMemberAPI, Seen>()
     private var tick = 0L
 
+    /** When true, the next poll that runs in the campaign records a baseline and reports nothing. */
+    private var baselinePending = true
+
     fun getChangedAssignments(members: List<FleetMemberAPI>): List<OfficerChange> {
         if (Global.getCurrentState() != GameState.CAMPAIGN) return emptyList()
 
         val now = ++tick
+        val recordingBaseline = baselinePending
+        baselinePending = false
         var changed: MutableList<OfficerChange>? = null
 
         for (member in members) {
@@ -65,7 +69,7 @@ internal class OfficerChangeTracker {
 
             if (entry == null) {
                 seen[member] = Seen(current, now)
-                if (current.isDefaultOrNull()) continue
+                if (recordingBaseline || current.isDefaultOrNull()) continue
                 (changed ?: mutableListOf<OfficerChange>().also { changed = it })
                     .add(OfficerChange(member, null, current, newMember = true))
                 continue
@@ -86,10 +90,10 @@ internal class OfficerChangeTracker {
         return changed ?: emptyList()
     }
 
-    fun reset(members: List<FleetMemberAPI>) {
+    fun reset() {
         seen.clear()
         tick = 0L
-        getChangedAssignments(members)
+        baselinePending = true
     }
 
     private fun PersonAPI?.isDefaultOrNull() = this == null || isDefault

@@ -4,7 +4,6 @@ import com.fs.starfarer.api.GameState
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.campaign.CoreUITabId
 import com.fs.starfarer.api.fleet.FleetMemberAPI
-import com.fs.starfarer.campaign.fleet.FleetData
 import org.magiclib.util.api.getActualCurrentTab
 import org.magiclib.util.reflection.boxed.BoxedFleetTab
 import java.util.concurrent.CopyOnWriteArrayList
@@ -47,10 +46,22 @@ object MemberChangeEvents {
 internal class MemberChangeTracker {
     private var lastMembers: Set<FleetMemberAPI> = emptySet()
 
+    /** When true, the next poll that runs in the campaign records a baseline and reports nothing. */
+    private var baselinePending = true
+
     fun getChangedMembers(members: List<FleetMemberAPI>): List<MemberChange> {
         if (Global.getCurrentState() != GameState.CAMPAIGN) return emptyList()
 
         val held = heldOnFleetScreen()?.takeIf { it !in members }// The fleet screen removes a picked-up ship from FleetData, so keep counting it in that situation.
+
+        if (baselinePending) {
+            baselinePending = false
+            lastMembers = HashSet<FleetMemberAPI>(members.size + 1).apply {
+                addAll(members)
+                held?.let(::add)
+            }
+            return emptyList()
+        }
 
         // Same size and every member already known means no change.
         if (members.size + (if (held != null) 1 else 0) == lastMembers.size &&
@@ -70,9 +81,9 @@ internal class MemberChangeTracker {
         }
     }
 
-    fun reset(members: List<FleetMemberAPI>) {
+    fun reset() {
         lastMembers = emptySet()
-        getChangedMembers(members)
+        baselinePending = true
     }
 
     private fun heldOnFleetScreen(): FleetMemberAPI? {
