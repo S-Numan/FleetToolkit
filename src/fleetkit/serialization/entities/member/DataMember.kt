@@ -71,7 +71,7 @@ object DataMember {
 
         @JvmOverloads
         fun toCode(withPrepend: Boolean = true) =
-            MemberCode.encode(this, withPrepend)
+            MemberCode.encodeToString(this, withPrepend)
 
         @JvmOverloads
         fun toJSON(includeModInfo: Boolean = true) =

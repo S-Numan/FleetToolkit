@@ -25,10 +25,14 @@ object MemberCode : EntityFormat<DataMember.ParsedMemberData> {
         isFlagship = c.bool(d?.isFlagship),
         id = c.optStr(d?.id)
     )
+    /** Mods embedded when the caller passes none: the ones the data's content comes from. */
+    override fun defaultMods(data: DataMember.ParsedMemberData): ModHeader =
+        ModHeader(MemberUtils.getAllSourceModsFromMember(data).map { ModVersionData(it.id, it.name, it.version) })
+
     /** If [mods] is null, it will automatically be generated */
-    override fun encode(data: DataMember.ParsedMemberData, withPrepend: Boolean, mods: ModHeader?): String {
-        val mods = mods ?: ModHeader(MemberUtils.getAllSourceModsFromMember(data).map { ModVersionData(it.id, it.name, it.version) })
-        val output = super.encode(data, withPrepend = false, mods)
+    override fun encodeToString(data: DataMember.ParsedMemberData, withPrepend: Boolean, mods: ModHeader?): String {
+        val mods = mods ?: defaultMods(data)
+        val output = super.encodeToString(data, withPrepend = false, mods)
         if (!withPrepend) {
             return output
         } else {
@@ -57,6 +61,6 @@ object MemberCode : EntityFormat<DataMember.ParsedMemberData> {
             return "$readable | ${mods.describe()}\n$output"
         }
     }
-    fun encode(member: FleetMemberAPI, withPrepend: Boolean = true) =
-        encode(DataMember.getMemberDataFromMember(member), withPrepend)
+    fun encodeToString(member: FleetMemberAPI, withPrepend: Boolean = true) =
+        encodeToString(DataMember.getMemberDataFromMember(member), withPrepend)
 }

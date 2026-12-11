@@ -77,7 +77,7 @@ object DataVariant {
 
         @JvmOverloads
         fun toCode(withPrepend: Boolean = true) =
-            VariantCode.encode(this, withPrepend)
+            VariantCode.encodeToString(this, withPrepend)
 
         @JvmOverloads
         fun toJSON(settings: VariantSettings = VariantSettings(), includeModInfo: Boolean = true) =

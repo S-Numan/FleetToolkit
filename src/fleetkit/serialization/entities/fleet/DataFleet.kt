@@ -86,7 +86,7 @@ object DataFleet {
 
         @JvmOverloads
         fun toCode(withPrepend: Boolean = true) =
-            FleetCode.encode(this, withPrepend)
+            FleetCode.encodeToString(this, withPrepend)
 
         @JvmOverloads
         fun toJSON(includeModInfo: Boolean = true) =

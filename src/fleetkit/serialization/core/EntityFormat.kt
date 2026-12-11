@@ -4,14 +4,21 @@ package fleetkit.serialization.core
 interface EntityFormat<T : ConvertibleToEntity<*>> : Format<T> {
 
     // The plain versions must use the same layout, so they go through the mod header too.
-    override fun encode(data: T): String = encode(data, true, null)
-    override fun decode(code: String): T? = decodeWithMods(code)?.data
+    override fun encodeToString(data: T): String = encodeToString(data, true, null)
+    override fun decodeFromString(code: String): T? = decodeFromStringWithMods(code)?.data
+    override fun encodeToBytes(data: T): ByteArray = encodeToBytes(data, null)
+    override fun decodeFromBytes(bytes: ByteArray): T? = decodeFromBytesWithMods(bytes)?.data
 
     /**
-     * @param withPrepend Add a description line for the user, a line break, then the code. Safe to paste back into decode().
+     * The mod header to be embedded when the caller passes none. This is typically built from the mods the data's content comes from.
+     */
+    fun defaultMods(data: T): ModHeader? = null
+
+    /**
+     * @param withPrepend Add a description line for the user, a line break, then the code. Safe to paste back into [decodeFromString].
      * @param mods to embed the game version and required mods.
      */
-    fun encode(data: T, withPrepend: Boolean = true, mods: ModHeader? = null): String {
+    fun encodeToString(data: T, withPrepend: Boolean = true, mods: ModHeader? = null): String {
         val output = encodeWith(data) { it.optModHeader(mods) }
         return if (output.isNotEmpty() && withPrepend && mods != null)
             data.javaClass.simpleName + " " + mods.describe() + "\n" + output
@@ -19,11 +26,23 @@ interface EntityFormat<T : ConvertibleToEntity<*>> : Format<T> {
             output
     }
 
-    fun decodeWithMods(code: String): Decoded<T>? =
+    /** Raw bytes with [mods] embedded. if [mods] is null, [defaultMods] is used. Empty array on failure. */
+    fun encodeToBytes(data: T, mods: ModHeader?): ByteArray {
+        val m = mods ?: defaultMods(data)
+        return encodeBytesWith(data) { it.optModHeader(m) }
+    }
+
+    fun decodeFromStringWithMods(code: String): Decoded<T>? =
         decodeWith(code) { it.optModHeader(null) }?.let { (data, mods) -> Decoded(data, mods) }
 
+    fun decodeFromBytesWithMods(bytes: ByteArray): Decoded<T>? =
+        decodeBytesWith(bytes) { it.optModHeader(null) }?.let { (data, mods) -> Decoded(data, mods) }
+
     /** Reads only the mod header (null if the code has none). Use it to warn about missing mods before importing. */
-    fun readMods(code: String): ModHeader? =
+    fun readModsFromString(code: String): ModHeader? =
         readHeaderWith(code) { it.optModHeader(null) }
+
+    /** Like [readModsFromBytes], but for raw bytes. */
+    fun readModsFromBytes(bytes: ByteArray): ModHeader? =
+        readHeaderBytesWith(bytes) { it.optModHeader(null) }
 }
- 

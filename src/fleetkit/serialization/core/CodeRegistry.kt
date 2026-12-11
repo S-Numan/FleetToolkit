@@ -35,19 +35,19 @@ object CodeRegistry {
 
     /** Mod header of any recognised code without decoding its body; null if unrecognised or it has none. */
     fun parseModHeader(code: String): ModHeader? =
-        identify(code)?.readMods(code)
+        identify(code)?.readModsFromString(code)
 
     fun parseData(code: String): ConvertibleToEntity<*>? =
-        identify(code)?.decode(code)
+        identify(code)?.decodeFromString(code)
 
     /**
      * Example usage:
      *
      * when (CodeRegistry.identify(pasted)) {
-     *     FleetCode   -> importFleet(FleetCode.decode(pasted))
-     *     MemberCode  -> importMember(MemberCode.decode(pasted))
-     *     VariantCode -> importVariant(VariantCode.decode(pasted))
-     *     PersonCode  -> importPerson(PersonCode.decode(pasted))
+     *     FleetCode   -> importFleet(FleetCode.decodeFromString(pasted))
+     *     MemberCode  -> importMember(MemberCode.decodeFromString(pasted))
+     *     VariantCode -> importVariant(VariantCode.decodeFromString(pasted))
+     *     PersonCode  -> importPerson(PersonCode.decodeFromString(pasted))
      *     else          -> showError("Unrecognized code")
      * }
      */

@@ -77,7 +77,7 @@ object DataPerson {
 
         @JvmOverloads
         fun toCode(withPrepend: Boolean = true) =
-            PersonCode.encode(this, withPrepend)
+            PersonCode.encodeToString(this, withPrepend)
 
         @JvmOverloads
         fun toJSON(includeModInfo: Boolean = true) =

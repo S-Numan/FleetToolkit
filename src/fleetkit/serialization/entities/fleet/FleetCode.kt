@@ -26,10 +26,14 @@ object FleetCode : EntityFormat<DataFleet.ParsedFleetData> {
         memKeys = c.map(d?.memKeys) { c.any(it) },
         secondInCommandData = c.opt(d?.secondInCommandData, SecondInCommandCode)
     )
+    /** Mods embedded when the caller passes none: the ones the data's content comes from. */
+    override fun defaultMods(data: DataFleet.ParsedFleetData): ModHeader =
+        ModHeader(FleetUtils.getAllSourceModsFromFleet(data).map { ModVersionData(it.id, it.name, it.version) })
+
     /** If [mods] is null, it will automatically be generated */
-    override fun encode(data: DataFleet.ParsedFleetData, withPrepend: Boolean, mods: ModHeader?): String {
-        val mods = mods ?: ModHeader(FleetUtils.getAllSourceModsFromFleet(data).map { ModVersionData(it.id, it.name, it.version) })
-        val output = super.encode(data, withPrepend = false, mods)
+    override fun encodeToString(data: DataFleet.ParsedFleetData, withPrepend: Boolean, mods: ModHeader?): String {
+        val mods = mods ?: defaultMods(data)
+        val output = super.encodeToString(data, withPrepend = false, mods)
         if (!withPrepend) {
             return output
         } else {
@@ -44,8 +48,8 @@ object FleetCode : EntityFormat<DataFleet.ParsedFleetData> {
             return "$readable | ${mods.describe()}\n$output"
         }
     }
-    fun encode(data: FleetDataAPI, withPrepend: Boolean = true) =
-         encode(DataFleet.getFleetDataFromFleet(data), withPrepend)
-    fun encode(data: CampaignFleetAPI, withPrepend: Boolean = true) =
-        encode(data.fleetData, withPrepend)
+    fun encodeToString(data: FleetDataAPI, withPrepend: Boolean = true) =
+        encodeToString(DataFleet.getFleetDataFromFleet(data), withPrepend)
+    fun encodeToString(data: CampaignFleetAPI, withPrepend: Boolean = true) =
+        encodeToString(data.fleetData, withPrepend)
 }

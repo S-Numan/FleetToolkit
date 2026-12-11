@@ -63,7 +63,7 @@ object CodeImporter {
             else -> {
                 val format = CodeRegistry.identify(text)
                 if (format != null) {
-                    val decoded = format.decodeWithMods(text)
+                    val decoded = format.decodeFromStringWithMods(text)
                     if (decoded == null) {
                         val message = FTTxt.txt("failed_extract", format.javaClass.simpleName)
                         DisplayMessage.showMessage(message, Color.YELLOW)

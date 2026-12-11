@@ -78,9 +78,9 @@ class RBFleetDirectory(
         val currentTime = Date()
         var fleetID = setFleetID
 
-        var comp = FleetCode.encode(DataFleet.getFleetDataFromFleet(inputFleet, settings), withPrepend = false)
+        var comp = FleetCode.encodeToString(DataFleet.getFleetDataFromFleet(inputFleet, settings), withPrepend = false)
 
-        var parsedFleet = comp.takeIf { it.isNotEmpty() }?.let { FleetCode.decode(it) }
+        var parsedFleet = comp.takeIf { it.isNotEmpty() }?.let { FleetCode.decodeFromString(it) }
         if (parsedFleet == null) {
             DisplayMessage.showError(
                 "Failed to save fleet",
@@ -97,9 +97,9 @@ class RBFleetDirectory(
         }
 
         if (additionalMemKeysToAdd.isNotEmpty()) {
-            val newComp = FleetCode.encode((parsedFleet.copy(memKeys = parsedFleet.memKeys + additionalMemKeysToAdd)), withPrepend = false)
+            val newComp = FleetCode.encodeToString((parsedFleet.copy(memKeys = parsedFleet.memKeys + additionalMemKeysToAdd)), withPrepend = false)
 
-            val newParsedFleet = newComp.takeIf { it.isNotEmpty() }?.let { FleetCode.decode(it) }
+            val newParsedFleet = newComp.takeIf { it.isNotEmpty() }?.let { FleetCode.decodeFromString(it) }
             if (newParsedFleet == null) {
                 DisplayMessage.showError(
                     "Failed to save fleet",
@@ -164,7 +164,7 @@ class RBFleetDirectory(
             updateDirectory(fleetID, currentTime)
 
         if (FTSettings.enableDebug) { // TODO, remove this temporary code
-            val temp = FleetCode.decode(comp) ?: throw Exception("AAAA")
+            val temp = FleetCode.decodeFromString(comp) ?: throw Exception("AAAA")
             val tempJSON = FleetJson.saveFleetToJson(temp)
 
             if (editFleetFile)

@@ -11,24 +11,25 @@ interface Format<T : Any> {
     val version: Int
     fun sync(c: Codec, d: T?): T
 
-    fun encode(data: T): String = encodeWith(data) { }
+    fun encodeToString(data: T): String = encodeWith(data) { }
 
-    fun decode(code: String): T? = decodeWith(code) { }?.first
+    fun decodeFromString(code: String): T? = decodeWith(code) { }?.first
+
+    /** Raw-bytes counterpart of [encodeToString]. Returns an empty array on failure (a valid payload is never empty). */
+    fun encodeToBytes(data: T): ByteArray = encodeBytesWith(data) { }
+
+    /** Raw-bytes counterpart of [decodeFromString]. Null on failure. */
+    fun decodeFromBytes(bytes: ByteArray): T? = decodeBytesWith(bytes) { }?.first
 
     /**
      * Not intended for use outside sub-interfaces.
      *
-     * Building block for [encode]. [header] writes extra data between the version and the body (nothing in a plain Format).
+     * Building block for [encodeToString]. [header] writes extra data between the version and the body (nothing in a plain Format).
      * Subinterfaces use it to add their own header; don't call it from outside.
      */
     fun encodeWith(data: T, header: (Codec) -> Unit): String {
         try {
-            val out = ByteBuffers.Out()
-            val c = Codec(out)
-            c.int(version)
-            header(c)
-            sync(c, data)
-            return "${CodeRegistry.header(typeId)}${BinaryPack.pack(out.toByteArray())}"
+            return "${CodeRegistry.header(typeId)}${BinaryPack.pack(writeBytes(data, header))}"
         } catch (e: Exception) {
             Global.getLogger(this.javaClass).error("Failed to encode", e)
         }
@@ -38,16 +39,39 @@ interface Format<T : Any> {
     /**
      * Not intended for use outside sub-interfaces.
      *
-     * Building block for [decode]. [header] reads whatever [encodeWith]'s header wrote and returns it.
+     * Building block for [encodeToBytes]; same [header] contract as [encodeWith]. Empty array on failure.
+     */
+    fun encodeBytesWith(data: T, header: (Codec) -> Unit): ByteArray {
+        try {
+            return writeBytes(data, header)
+        } catch (e: Exception) {
+            Global.getLogger(this.javaClass).error("Failed to encode", e)
+        }
+        return ByteArray(0)
+    }
+
+    /**
+     * Not intended for use outside sub-interfaces.
+     *
+     * Building block for [decodeFromString]. [header] reads whatever [encodeWith]'s header wrote and returns it.
      */
     fun <H> decodeWith(code: String, header: (Codec) -> H): Pair<T, H>? {
         try {
-            val (input, c) = openCodec(code)
-            val h = header(c)
-            val result = sync(c, null)
-            // Raw deflate has no checksum; leftover bytes mean a mistyped or mismatched code
-            check(input.remaining() == 0) { "Corrupt data: trailing bytes" }
-            return result to h
+            return readBytes(unpackCode(code), header)
+        } catch (e: Exception) {
+            logDecodeFailure("Failed to decode", e)
+        }
+        return null
+    }
+
+    /**
+     * Not intended for use outside sub-interfaces.
+     *
+     * Building block for [decodeFromBytes]; same [header] contract as [decodeWith].
+     */
+    fun <H> decodeBytesWith(bytes: ByteArray, header: (Codec) -> H): Pair<T, H>? {
+        try {
+            return readBytes(bytes, header)
         } catch (e: Exception) {
             logDecodeFailure("Failed to decode", e)
         }
@@ -61,17 +85,51 @@ interface Format<T : Any> {
      */
     fun <H> readHeaderWith(code: String, header: (Codec) -> H): H? {
         try {
-            return header(openCodec(code).second)
+            return header(openCodec(unpackCode(code)).second)
         } catch (e: Exception) {
             logDecodeFailure("Failed to decode", e)
         }
         return null
     }
 
-    private fun openCodec(code: String): Pair<ByteBuffers.In, Codec> {
+    /** Like [readHeaderWith], but for raw bytes. */
+    fun <H> readHeaderBytesWith(bytes: ByteArray, header: (Codec) -> H): H? {
+        try {
+            return header(openCodec(bytes).second)
+        } catch (e: Exception) {
+            logDecodeFailure("Failed to decode", e)
+        }
+        return null
+    }
+
+    // Throwing core of the encode functions; the public ones above decide how to report failure.
+    private fun writeBytes(data: T, header: (Codec) -> Unit): ByteArray {
+        val out = ByteBuffers.Out()
+        val c = Codec(out)
+        c.int(version)
+        header(c)
+        sync(c, data)
+        return out.toByteArray()
+    }
+
+    // Throwing core of the decode functions.
+    private fun <H> readBytes(bytes: ByteArray, header: (Codec) -> H): Pair<T, H> {
+        val (input, c) = openCodec(bytes)
+        val h = header(c)
+        val result = sync(c, null)
+        // Raw deflate has no checksum; leftover bytes mean a mistyped or mismatched code
+        check(input.remaining() == 0) { "Corrupt data: trailing bytes" }
+        return result to h
+    }
+
+    private fun unpackCode(code: String): ByteArray {
         val clean = CodeRegistry.clean(code)
         check(clean.startsWith(CodeRegistry.header(typeId))) { "Wrong data type: expected '$typeId'" }
-        val input = ByteBuffers.In(BinaryPack.unpack(clean.substring(CodeRegistry.HEADER_LENGTH)))
+        return BinaryPack.unpack(clean.substring(CodeRegistry.HEADER_LENGTH))
+    }
+
+    private fun openCodec(bytes: ByteArray): Pair<ByteBuffers.In, Codec> {
+        val input = ByteBuffers.In(bytes)
         val c = Codec(input)
         val ver = c.int(null)
         check(ver == version) { "Unsupported version $ver" }
