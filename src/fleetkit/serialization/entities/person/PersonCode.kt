@@ -29,7 +29,6 @@ object PersonCode : EntityFormat<DataPerson.ParsedPersonData> {
         points = c.int(d?.points),
         memKeys = c.map(d?.memKeys) { c.any(it) }
     )
-    /** Mods embedded when the caller passes none: the ones the data's content comes from. */
     override fun defaultMods(data: DataPerson.ParsedPersonData): ModHeader =
         ModHeader(PersonUtils.getAllSourceModsFromPerson(data).map { ModVersionData(it.id, it.name, it.version) })
 
@@ -47,5 +46,4 @@ object PersonCode : EntityFormat<DataPerson.ParsedPersonData> {
 
     fun encodeToString(person: PersonAPI, withPrepend: Boolean = true) =
         encodeToString(DataPerson.getPersonDataFromPerson(person), withPrepend)
-
 }

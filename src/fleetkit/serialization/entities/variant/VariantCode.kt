@@ -30,7 +30,6 @@ object VariantCode : EntityFormat<DataVariant.ParsedVariantData> {
             moduleVariants = c.map(d?.moduleVariants) { c.nested { sync(c, it) } }
         )
 
-    /** Mods embedded when the caller passes none: the ones the data's content comes from. */
     override fun defaultMods(data: DataVariant.ParsedVariantData): ModHeader =
         ModHeader(VariantUtils.getAllSourceModsFromVariant(data).map { ModVersionData(it.id, it.name, it.version) })
 

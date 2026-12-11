@@ -25,7 +25,7 @@ object MemberCode : EntityFormat<DataMember.ParsedMemberData> {
         isFlagship = c.bool(d?.isFlagship),
         id = c.optStr(d?.id)
     )
-    /** Mods embedded when the caller passes none: the ones the data's content comes from. */
+
     override fun defaultMods(data: DataMember.ParsedMemberData): ModHeader =
         ModHeader(MemberUtils.getAllSourceModsFromMember(data).map { ModVersionData(it.id, it.name, it.version) })
 

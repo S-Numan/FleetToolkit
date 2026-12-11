@@ -26,7 +26,7 @@ object FleetCode : EntityFormat<DataFleet.ParsedFleetData> {
         memKeys = c.map(d?.memKeys) { c.any(it) },
         secondInCommandData = c.opt(d?.secondInCommandData, SecondInCommandCode)
     )
-    /** Mods embedded when the caller passes none: the ones the data's content comes from. */
+
     override fun defaultMods(data: DataFleet.ParsedFleetData): ModHeader =
         ModHeader(FleetUtils.getAllSourceModsFromFleet(data).map { ModVersionData(it.id, it.name, it.version) })
 
