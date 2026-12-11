@@ -12,7 +12,7 @@ import fleetkit.serialization.entities.member.MemberCode
 import fleetkit.serialization.entities.person.PersonCode
 import fleetkit.util.api.FleetUtils
 
-// Composite: embeds PersonFormat and MemberFormat. Bump this version whenever either changes.
+/** Composite: embeds [PersonCode] and [MemberCode]. Bump this version whenever either changes. */
 object FleetCode : EntityFormat<DataFleet.ParsedFleetData> {
     override val typeId = 'f'
     override val version = 1

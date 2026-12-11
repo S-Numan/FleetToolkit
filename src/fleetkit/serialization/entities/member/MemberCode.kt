@@ -11,7 +11,7 @@ import fleetkit.serialization.entities.variant.VariantCode
 import fleetkit.util.api.MemberUtils
 import org.magiclib.util.MagicLookup
 
-// Composite: embeds VariantFormat and PersonFormat. Bump this version whenever either changes.
+/** Composite: embeds [VariantCode] and [PersonCode]. Bump this version whenever either changes. */
 object MemberCode : EntityFormat<DataMember.ParsedMemberData> {
     override val typeId = 'm'
     override val version = 1

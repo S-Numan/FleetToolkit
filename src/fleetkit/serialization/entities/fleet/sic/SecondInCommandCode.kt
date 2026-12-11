@@ -3,6 +3,7 @@ package fleetkit.serialization.entities.fleet.sic
 import fleetkit.serialization.core.Codec
 import fleetkit.serialization.core.Format
 import fleetkit.serialization.entities.person.PersonCode
+import fleetkit.serialization.entities.variant.VariantCode
 
 object SecondInCommandCode : Format<DataSecondInCommand.SecondInCommandData> {
     override val typeId = 'S'
@@ -12,6 +13,7 @@ object SecondInCommandCode : Format<DataSecondInCommand.SecondInCommandData> {
     )
 }
 
+/** Composite: embeds [PersonCode]. Bump this version whenever [PersonCode] changes. */
 object SecondInCommandOfficerCode : Format<DataSecondInCommand.SecondInCommandOfficerData> {
     override val typeId = 's'
     override val version = 1
