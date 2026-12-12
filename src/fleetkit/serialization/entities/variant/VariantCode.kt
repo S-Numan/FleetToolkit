@@ -8,10 +8,10 @@ import fleetkit.serialization.core.ModHeader
 import fleetkit.util.api.VariantUtils
 import org.magiclib.util.MagicLookup
 
-/** Composite: embeds [WeaponGroupCode]. Bump this version whenever [WeaponGroupCode]'s layout changes. */
 object VariantCode : EntityFormat<DataVariant.ParsedVariantData> {
     override val typeId = 'v'
-    override val version = 1
+    override val version = 2
+    override val legacy = listOf(VariantCodeV1) // version 1 layout, frozen
     override fun sync(c: Codec, d: DataVariant.ParsedVariantData?): DataVariant.ParsedVariantData =
         DataVariant.ParsedVariantData(
             hullId = c.str(d?.hullId),

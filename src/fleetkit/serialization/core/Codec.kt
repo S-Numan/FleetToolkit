@@ -11,6 +11,9 @@ class Codec private constructor(private val out: ByteBuffers.Out?, private val i
 
     val reading: Boolean get() = input != null
 
+    // The format (current or frozen older copy) used for each embedded Format in this stream. This is filled in the first time it appears.
+    private val resolved = HashMap<Format<*>, Format<*>>()
+
     private var depth = 0
 
     /** Wrap every recursive step in this. Throws on corrupt data that nests too deeply. */
@@ -56,7 +59,7 @@ class Codec private constructor(private val out: ByteBuffers.Out?, private val i
     fun <T : Any> opt(v: T?, item: (T?) -> T): T? =
         if (bool(v != null)) item(v) else null
 
-    fun <T : Any> opt(v: T?, format: Format<T>): T? = opt(v) { format.sync(this, it) }
+    fun <T : Any> opt(v: T?, format: Format<T>): T? = opt(v) { embedded(it, format) }
     fun optStr(v: String?): String? = opt(v) { str(it) }
     fun optInt(v: Int?): Int? = opt(v) { int(it) }
     fun optFloat(v: Float?): Float? = opt(v) { float(it) }
@@ -68,6 +71,18 @@ class Codec private constructor(private val out: ByteBuffers.Out?, private val i
         return int(scaled.roundToInt()) / 100f
     }
     fun optFloat2(v: Float?): Float? = opt(v) { float2(it) }
+
+    /**
+     * The first time [format] appears in a stream its version is stored\.
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun <T : Any> embedded(v: T?, format: Format<T>): T {
+        val f = resolved.getOrPut(format) {
+            val ver = int(format.version) // writes on encode, reads on decode
+            format.forVersion(ver) ?: error("Unsupported '${format.typeId}' version $ver")
+        } as Format<T>
+        return f.sync(this, v)
+    }
 
     private fun count(v: Int): Int {
         val n = int(v)
@@ -82,7 +97,7 @@ class Codec private constructor(private val out: ByteBuffers.Out?, private val i
         return List(n) { k -> item(src.getOrNull(k)) }
     }
     fun <T : Any> list(v: Collection<T>?, format: Format<T>): List<T> =
-        list(v) { format.sync(this, it) }
+        list(v) { embedded(it, format) }
 
     fun strList(v: Collection<String>?): List<String> = list(v) { str(it) }
     fun strSet(v: Collection<String>?): Set<String> = LinkedHashSet(strList(v))

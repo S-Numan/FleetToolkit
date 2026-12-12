@@ -12,10 +12,10 @@ import fleetkit.serialization.entities.member.MemberCode
 import fleetkit.serialization.entities.person.PersonCode
 import fleetkit.util.api.FleetUtils
 
-/** Composite: embeds [PersonCode] and [MemberCode]. Bump this version whenever either changes. */
 object FleetCode : EntityFormat<DataFleet.ParsedFleetData> {
     override val typeId = 'f'
-    override val version = 1
+    override val version = 2
+    override val legacy = listOf(FleetCodeV1) // version 1 layout, frozen
     override fun sync(c: Codec, d: DataFleet.ParsedFleetData?) = DataFleet.ParsedFleetData(
         fleetName = c.optStr(d?.fleetName),
         aggression = c.int(d?.aggression),

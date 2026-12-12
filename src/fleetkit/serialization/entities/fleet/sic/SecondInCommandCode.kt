@@ -13,7 +13,6 @@ object SecondInCommandCode : Format<DataSecondInCommand.SecondInCommandData> {
     )
 }
 
-/** Composite: embeds [PersonCode]. Bump this version whenever [PersonCode] changes. */
 object SecondInCommandOfficerCode : Format<DataSecondInCommand.SecondInCommandOfficerData> {
     override val typeId = 's'
     override val version = 1

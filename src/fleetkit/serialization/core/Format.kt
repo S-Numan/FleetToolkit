@@ -2,13 +2,21 @@ package fleetkit.serialization.core
 
 import com.fs.starfarer.api.Global
 
-/**
- * RULE: if you change the layout of a format, bump its `version` AND the `version` of every format that
- * embeds it, directly or indirectly. Otherwise old codes pass the version check and decode into garbage.
- */
 interface Format<T : Any> {
     val typeId: Char
     val version: Int
+
+    /**
+     * Stores frozen copies of older layouts of this format, so encodes made with them still decode.
+     *
+     * This exists as a result of my unfortunate choices and now being unable to change them.
+     */
+    val legacy: List<Format<T>> get() = emptyList()
+
+    /** Not intended for use outside [Format] and [Codec]. */
+    fun forVersion(ver: Int): Format<T>? =
+        if (ver == version) this else legacy.firstOrNull { it.version == ver }
+
     fun sync(c: Codec, d: T?): T
 
     fun encodeToString(data: T): String = encodeWith(data) { }
@@ -114,9 +122,9 @@ interface Format<T : Any> {
 
     // Throwing core of the decode functions.
     private fun <H> readBytes(bytes: ByteArray, header: (Codec) -> H): Pair<T, H> {
-        val (input, c) = openCodec(bytes)
+        val (input, c, reader) = openCodec(bytes)
         val h = header(c)
-        val result = sync(c, null)
+        val result = reader.sync(c, null)
         // Raw deflate has no checksum; leftover bytes mean a mistyped or mismatched code
         check(input.remaining() == 0) { "Corrupt data: trailing bytes" }
         return result to h
@@ -128,12 +136,13 @@ interface Format<T : Any> {
         return BinaryPack.unpack(clean.substring(CodeRegistry.HEADER_LENGTH))
     }
 
-    private fun openCodec(bytes: ByteArray): Pair<ByteBuffers.In, Codec> {
+    // Reads the leading version and picks the format that understands it.
+    private fun openCodec(bytes: ByteArray): Triple<ByteBuffers.In, Codec, Format<T>> {
         val input = ByteBuffers.In(bytes)
         val c = Codec(input)
         val ver = c.int(null)
-        check(ver == version) { "Unsupported version $ver" }
-        return input to c
+        val reader = forVersion(ver) ?: error("Unsupported version $ver")
+        return Triple(input, c, reader)
     }
 
     @Suppress("SameParameterValue")
