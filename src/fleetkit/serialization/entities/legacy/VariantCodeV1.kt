@@ -1,7 +1,8 @@
-package fleetkit.serialization.entities.variant
+package fleetkit.serialization.entities.legacy
 
 import fleetkit.serialization.core.Codec
 import fleetkit.serialization.core.Format
+import fleetkit.serialization.entities.variant.DataVariant
 
 /** FROZEN: DO NOT EDIT */
 object VariantCodeV1 : Format<DataVariant.ParsedVariantData> {

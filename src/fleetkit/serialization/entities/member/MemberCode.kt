@@ -6,6 +6,7 @@ import fleetkit.serialization.content.ModVersionData
 import fleetkit.serialization.core.Codec
 import fleetkit.serialization.core.EntityFormat
 import fleetkit.serialization.core.ModHeader
+import fleetkit.serialization.entities.legacy.MemberCodeV1
 import fleetkit.serialization.entities.person.PersonCode
 import fleetkit.serialization.entities.variant.VariantCode
 import fleetkit.util.api.MemberUtils

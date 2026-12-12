@@ -1,4 +1,4 @@
-package fleetkit.serialization.entities.variant
+package fleetkit.serialization.entities.legacy
 
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.ShipVariantAPI
@@ -7,8 +7,10 @@ import fleetkit.core.util.DisplayMessage.showError
 import fleetkit.core.util.FTTxt
 import fleetkit.serialization.content.MissingContent
 import fleetkit.serialization.content.ModVersionData
+import fleetkit.serialization.entities.variant.DataVariant
 import fleetkit.serialization.entities.variant.DataVariant.buildVariantFull
 import fleetkit.serialization.entities.variant.DataVariant.getVariantDataFromVariant
+import fleetkit.serialization.entities.variant.VariantSettings
 import fleetkit.serialization.io.CodeImporter.fieldSep
 import fleetkit.serialization.io.CodeImporter.joinSep
 import fleetkit.serialization.io.CodeImporter.memKeyJoinSep

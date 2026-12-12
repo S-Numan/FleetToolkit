@@ -1,8 +1,8 @@
-package fleetkit.serialization.entities.fleet.sic
+package fleetkit.serialization.entities.legacy
 
 import fleetkit.serialization.core.Codec
 import fleetkit.serialization.core.Format
-import fleetkit.serialization.entities.person.PersonCodeV1
+import fleetkit.serialization.entities.fleet.sic.DataSecondInCommand
 
 /** FROZEN: DO NOT EDIT */
 object SecondInCommandCodeV1 : Format<DataSecondInCommand.SecondInCommandData> {

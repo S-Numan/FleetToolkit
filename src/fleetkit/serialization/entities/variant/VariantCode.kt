@@ -5,6 +5,7 @@ import fleetkit.serialization.content.ModVersionData
 import fleetkit.serialization.core.Codec
 import fleetkit.serialization.core.EntityFormat
 import fleetkit.serialization.core.ModHeader
+import fleetkit.serialization.entities.legacy.VariantCodeV1
 import fleetkit.util.api.VariantUtils
 import org.magiclib.util.MagicLookup
 

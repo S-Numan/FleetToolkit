@@ -1,6 +1,6 @@
 @file:Suppress("DEPRECATION")
 
-package fleetkit.serialization.entities.member
+package fleetkit.serialization.entities.legacy
 
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.fleet.FleetMemberAPI
@@ -8,14 +8,14 @@ import fleetkit.core.util.DisplayMessage.showError
 import fleetkit.core.util.FTTxt
 import fleetkit.serialization.content.MissingContent
 import fleetkit.serialization.content.ModVersionData
+import fleetkit.serialization.entities.member.DataMember
 import fleetkit.serialization.io.CodeImporter.fieldSep
 import fleetkit.serialization.io.CodeImporter.memberSep
 import fleetkit.serialization.io.CodeImporter.metaSep
 import fleetkit.serialization.io.CodeImporter.sep
 import fleetkit.serialization.entities.member.DataMember.buildMemberFull
 import fleetkit.serialization.entities.member.DataMember.getMemberDataFromMember
-import fleetkit.serialization.entities.person.LegacyPersonCode
-import fleetkit.serialization.entities.variant.LegacyVariantCode
+import fleetkit.serialization.entities.member.MemberSettings
 import fleetkit.util.api.MemberUtils.getAllSourceModsFromMember
 import fleetkit.util.api.kotlin.roundToDecimals
 import fleetkit.util.lib.CompressionUtil

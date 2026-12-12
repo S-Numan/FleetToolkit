@@ -1,8 +1,9 @@
-package fleetkit.serialization.entities.person
+package fleetkit.serialization.entities.legacy
 
 import com.fs.starfarer.api.characters.FullName
 import fleetkit.serialization.core.Codec
 import fleetkit.serialization.core.Format
+import fleetkit.serialization.entities.person.DataPerson
 
 /** FROZEN: DO NOT EDIT */
 @Suppress("EnumValuesSoftDeprecate")

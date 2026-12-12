@@ -1,9 +1,8 @@
-package fleetkit.serialization.entities.member
+package fleetkit.serialization.entities.legacy
 
 import fleetkit.serialization.core.Codec
 import fleetkit.serialization.core.Format
-import fleetkit.serialization.entities.person.PersonCodeV1
-import fleetkit.serialization.entities.variant.VariantCodeV1
+import fleetkit.serialization.entities.member.DataMember
 
 /** FROZEN: DO NOT EDIT */
 object MemberCodeV1 : Format<DataMember.ParsedMemberData> {

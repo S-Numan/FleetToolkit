@@ -12,7 +12,7 @@ import fleetkit.serialization.entities.fleet.DataFleet
 import fleetkit.serialization.entities.fleet.DataFleet.filterParsedFleetData
 import fleetkit.serialization.entities.fleet.FleetSettings
 import fleetkit.serialization.entities.fleet.FleetJson
-import fleetkit.serialization.entities.fleet.LegacyFleetCode
+import fleetkit.serialization.entities.legacy.LegacyFleetCode
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.*

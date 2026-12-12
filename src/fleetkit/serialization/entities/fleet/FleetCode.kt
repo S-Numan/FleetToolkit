@@ -8,6 +8,7 @@ import fleetkit.serialization.core.Codec
 import fleetkit.serialization.core.EntityFormat
 import fleetkit.serialization.core.ModHeader
 import fleetkit.serialization.entities.fleet.sic.SecondInCommandCode
+import fleetkit.serialization.entities.legacy.FleetCodeV1
 import fleetkit.serialization.entities.member.MemberCode
 import fleetkit.serialization.entities.person.PersonCode
 import fleetkit.util.api.FleetUtils

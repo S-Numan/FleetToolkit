@@ -6,12 +6,12 @@ import fleetkit.serialization.content.MissingContent
 import fleetkit.serialization.core.CodeRegistry
 import fleetkit.serialization.core.ConvertibleToEntity
 import fleetkit.serialization.entities.fleet.FleetJson.extractFleetDataFromJson
-import fleetkit.serialization.entities.fleet.LegacyFleetCode
-import fleetkit.serialization.entities.member.LegacyMemberCode
+import fleetkit.serialization.entities.legacy.LegacyFleetCode
+import fleetkit.serialization.entities.legacy.LegacyMemberCode
 import fleetkit.serialization.entities.member.MemberJson.extractMemberDataFromJson
-import fleetkit.serialization.entities.person.LegacyPersonCode
+import fleetkit.serialization.entities.legacy.LegacyPersonCode
 import fleetkit.serialization.entities.person.PersonJson.extractPersonDataFromJson
-import fleetkit.serialization.entities.variant.LegacyVariantCode
+import fleetkit.serialization.entities.legacy.LegacyVariantCode
 import fleetkit.serialization.entities.variant.VariantJson.extractVariantDataFromJson
 import org.json.JSONObject
 import java.awt.Color
