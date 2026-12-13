@@ -15,6 +15,8 @@ interface EntityFormat<T : ConvertibleToEntity<*>> : Format<T> {
     fun defaultMods(data: T): ModHeader? = null
 
     /**
+     * Returns an empty string on failure
+     *
      * @param withPrepend Add a description line for the user, a line break, then the code. Safe to paste back into [decodeFromString].
      * @param mods to embed the game version and required mods.
      */

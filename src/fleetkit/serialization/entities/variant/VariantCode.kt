@@ -34,11 +34,10 @@ object VariantCode : EntityFormat<DataVariant.ParsedVariantData> {
     override fun defaultMods(data: DataVariant.ParsedVariantData): ModHeader =
         ModHeader(VariantUtils.getAllSourceModsFromVariant(data).map { ModVersionData(it.id, it.name, it.version) })
 
-    /** If [mods] is null, it will automatically be generated */
     override fun encodeToString(data: DataVariant.ParsedVariantData, withPrepend: Boolean, mods: ModHeader?): String {
         val mods = mods ?: defaultMods(data)
         val output = super.encodeToString(data, withPrepend = false, mods)
-        if (!withPrepend) {
+        if (!withPrepend || output.isEmpty()) {
             return output
         } else {
             val readable = "${data.displayName} ${MagicLookup.getHullSpec(data.hullId)?.hullName}"

@@ -232,9 +232,15 @@ object DataPerson {
             PersonUtils.getRandomPortrait(data.gender, random = random)
         }
 
+        val validPersonality = if (Global.getSettings().getPersonaltySpec(data.personality) != null)
+            data.personality
+        else
+            Personalities.STEADY
+
         return data.copy(
             skills = validSkills,
-            portrait = validPortrait
+            portrait = validPortrait,
+            personality = validPersonality
         )
     }
 

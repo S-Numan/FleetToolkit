@@ -34,7 +34,7 @@ object MemberCode : EntityFormat<DataMember.ParsedMemberData> {
     override fun encodeToString(data: DataMember.ParsedMemberData, withPrepend: Boolean, mods: ModHeader?): String {
         val mods = mods ?: defaultMods(data)
         val output = super.encodeToString(data, withPrepend = false, mods)
-        if (!withPrepend) {
+        if (!withPrepend || output.isEmpty()) {
             return output
         } else {
             val shipName = data.shipName

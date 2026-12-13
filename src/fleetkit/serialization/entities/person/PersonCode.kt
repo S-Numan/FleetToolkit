@@ -36,7 +36,7 @@ object PersonCode : EntityFormat<DataPerson.ParsedPersonData> {
     override fun encodeToString(data: DataPerson.ParsedPersonData, withPrepend: Boolean, mods: ModHeader?): String {
         val mods = mods ?: defaultMods(data)
         val output = super.encodeToString(data, withPrepend = false, mods)
-        if (!withPrepend) {
+        if (!withPrepend || output.isEmpty()) {
             return output
         } else {
             val readable = "${data.first}${if (data.last.isNotEmpty()) " " + data.last else ""}" // Add skill count maybe?

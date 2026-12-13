@@ -22,6 +22,8 @@
   "copied_interaction_fleet_with_supporting_to_clipboard": "Interaction fleet with supporting fleets copied to clipboard as JSON",
   "copied_interaction_fleet_with_supporting_to_clipboard_compressed": "Interaction fleet with supporting fleets copied to clipboard",
 
+  "copied_to_clipboard_fail": "Failed to copy to clipboard",
+
   "copied_entire_fleet_to_clipboard": "Fleet copied to clipboard as JSON",
   "copied_entire_fleet_to_clipboard_compressed": "Fleet copied to clipboard",
   "copied_entire_submarket_to_clipboard": "Submarket copied to clipboard as JSON",

@@ -7,6 +7,7 @@ import com.fs.starfarer.api.fleet.FleetMemberAPI
 import com.fs.starfarer.api.impl.campaign.ids.Factions
 import com.fs.starfarer.api.impl.campaign.ids.FleetTypes
 import com.fs.starfarer.api.impl.campaign.ids.Personalities
+import com.fs.starfarer.api.impl.campaign.ids.Ranks
 import fleetkit.core.config.FTVariables
 import fleetkit.serialization.content.MissingContent
 import fleetkit.serialization.core.ConvertibleToEntity
@@ -22,6 +23,7 @@ import fleetkit.serialization.entities.person.DataPerson.filterParsedPersonData
 import fleetkit.serialization.entities.person.DataPerson.getPersonDataFromPerson
 import fleetkit.serialization.entities.person.DataPerson.validateAndCleanPersonData
 import fleetkit.serialization.entities.variant.DataVariant
+import fleetkit.util.api.PersonUtils
 import fleetkit.util.lib.PrefixedCodec
 import org.magiclib.kotlin.getErrorVariantID
 import org.magiclib.kotlin.getHullIdForVariantId
@@ -307,7 +309,8 @@ object DataFleet {
         val isPlayerFleet = campFleet != null && campFleet === Global.getSector()?.playerFleet
 
         if (!isPlayerFleet) {
-            campFleet?.name = data.fleetName
+            if (data.fleetName != null)
+                campFleet?.name = data.fleetName
 
             if (data.factionID != null)
                 campFleet?.setFaction(data.factionID)
@@ -329,21 +332,17 @@ object DataFleet {
             DataSecondInCommand.buildSecondInCommandData(data.secondInCommandData, campFleet, random)
         }
 
-        val addedMembers = mutableMapOf<DataMember.ParsedMemberData, FleetMemberAPI>()
+        var flagship: FleetMemberAPI? = null
+        val addedMembers = mutableListOf<Pair<DataMember.ParsedMemberData, FleetMemberAPI>>()
+
         data.members.forEach { parsed ->
             val member = buildMember(parsed, random)
             fleet.addFleetMember(member)
-            addedMembers[parsed] = member
+            addedMembers.add(parsed to member)
 
-            if (parsed.isFlagship) {
-                //if (member.captain.isDefault)
-                //    member.captain.portraitSprite = PersonUtils.getRandomPortrait(factionID = data.factionID, random = random) // The commander of the fleet mustn't be default. May cause issues otherwise.
-
-                campFleet?.commander = member.captain
-                member.isFlagship = true
-
-                fleet.membersListCopy.forEach { it.isFlagship = false }
-            }
+            // Only the first flagged ship is the flagship.
+            val isCommanderShip = parsed.isFlagship && flagship == null
+            if (isCommanderShip) flagship = member
 
             member.captain?.let { officer ->
                 if (officer.isAICore) return@let
@@ -363,9 +362,23 @@ object DataFleet {
                             Personalities.STEADY
                         }
                     }
-
                     officer.setPersonality(personality)
                 }
+            }
+        }
+
+        flagship?.let { ship ->
+            //if (ship.captain.isDefault)
+            //    ship.captain.portraitSprite = PersonUtils.getRandomPortrait(factionID = data.factionID, random = random) // The commander of the fleet mustn't be default. May cause issues otherwise.
+            if (!isPlayerFleet) campFleet?.commander = ship.captain
+            fleet.setFlagship(ship)
+        }
+
+        if (campFleet != null && !isPlayerFleet) {
+            val commander = campFleet.commander
+            if (commander.portraitSprite == null || commander.isDefault) {
+                commander.portraitSprite = PersonUtils.getRandomPortrait(commander.gender, factionID = campFleet.faction?.id, random = random)
+                campFleet.faction?.let { commander.setFaction(it.id) }
             }
         }
 

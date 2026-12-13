@@ -19,6 +19,7 @@ interface Format<T : Any> {
 
     fun sync(c: Codec, d: T?): T
 
+    /** Returns an empty string on failure */
     fun encodeToString(data: T): String = encodeWith(data) { }
 
     fun decodeFromString(code: String): T? = decodeWith(code) { }?.first
