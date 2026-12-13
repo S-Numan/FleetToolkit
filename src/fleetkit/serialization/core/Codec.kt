@@ -51,9 +51,15 @@ class Codec private constructor(private val out: ByteBuffers.Out?, private val i
     fun bool(v: Boolean?): Boolean = input?.readBoolean() ?: (v ?: false).also { out!!.writeBoolean(it) }
     fun str(v: String?): String = input?.readUTF() ?: (v ?: "").also { out!!.writeUTF(it) }
 
-    /** Enums are stored by ordinal (compact). Reordering/inserting enum entries changes the format. */
-    fun <E : Enum<E>> enum(v: E?, all: Array<E>): E =
-        all.getOrElse(int(v?.ordinal ?: 0)) { all[0] }
+    /**
+     * Enums are stored by ordinal (compact). Reordering/inserting enum entries changes the format.
+     *
+     * @param fallback Optional value to make the enum tolerate unknown ordinal values. If null, it would instead error.
+     */
+    fun <E : Enum<E>> enum(v: E?, all: Array<E>, fallback: E? = null): E {
+        val ordinal = int(v?.ordinal ?: 0)
+        return all.getOrNull(ordinal) ?: fallback ?: error("Corrupt data: bad enum ordinal $ordinal")
+    }
 
     // Nullability: a 1-byte presence flag, then the value if present.
     fun <T : Any> opt(v: T?, item: (T?) -> T): T? =

@@ -21,7 +21,7 @@ interface EntityFormat<T : ConvertibleToEntity<*>> : Format<T> {
      * @param mods to embed the game version and required mods.
      */
     fun encodeToString(data: T, withPrepend: Boolean = true, mods: ModHeader? = null): String {
-        val output = encodeWith(data) { it.optModHeader(mods) }
+        val output = encodeStringWith(data) { it.optModHeader(mods) }
         return if (output.isNotEmpty() && withPrepend && mods != null)
             data.javaClass.simpleName + " " + mods.describe() + "\n" + output
         else
@@ -35,16 +35,16 @@ interface EntityFormat<T : ConvertibleToEntity<*>> : Format<T> {
     }
 
     fun decodeFromStringWithMods(code: String): Decoded<T>? =
-        decodeWith(code) { it.optModHeader(null) }?.let { (data, mods) -> Decoded(data, mods) }
+        decodeStringWith(code) { it.optModHeader(null) }?.let { (data, mods) -> Decoded(data, mods) }
 
     fun decodeFromBytesWithMods(bytes: ByteArray): Decoded<T>? =
         decodeBytesWith(bytes) { it.optModHeader(null) }?.let { (data, mods) -> Decoded(data, mods) }
 
     /** Reads only the mod header (null if the code has none). Use it to warn about missing mods before importing. */
     fun readModsFromString(code: String): ModHeader? =
-        readHeaderWith(code) { it.optModHeader(null) }
+        readHeaderStringWith(code) { it.optModHeader(null) }
 
-    /** Like [readModsFromBytes], but for raw bytes. */
+    /** Like [readModsFromString], but for raw bytes. */
     fun readModsFromBytes(bytes: ByteArray): ModHeader? =
         readHeaderBytesWith(bytes) { it.optModHeader(null) }
 }

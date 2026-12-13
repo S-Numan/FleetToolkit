@@ -33,12 +33,28 @@ object CodeRegistry {
         return all.firstOrNull { it.typeId == c[1] }
     }
 
-    /** Mod header of any recognised code without decoding its body; null if unrecognised or it has none. */
+    /**
+     * Returns the format whose type id is the first byte, or null.
+     *
+     * NOTICE! This is a claim, not proof. Any ByteArray whose first byte matches a format's type id will return that format irregardless of if it really is that format.
+     */
+    fun identify(bytes: ByteArray): EntityFormat<*>? {
+        val first = bytes.firstOrNull()?.toInt()?.and(0xFF) ?: return null
+        return all.firstOrNull { it.typeId.code == first }
+    }
+
+    /** Mod header of any recognized code without decoding its body; null if unrecognized or it has none. */
     fun parseModHeader(code: String): ModHeader? =
         identify(code)?.readModsFromString(code)
 
     fun parseData(code: String): ConvertibleToEntity<*>? =
         identify(code)?.decodeFromString(code)
+
+    fun parseModHeader(bytes: ByteArray): ModHeader? =
+        identify(bytes)?.readModsFromBytes(bytes)
+
+    fun parseData(bytes: ByteArray): ConvertibleToEntity<*>? =
+        identify(bytes)?.decodeFromBytes(bytes)
 
     /**
      * Example usage:
