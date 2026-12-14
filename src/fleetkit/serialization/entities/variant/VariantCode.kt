@@ -18,17 +18,17 @@ object VariantCode : EntityFormat<DataVariant.ParsedVariantData> {
             hullId = c.str(d?.hullId),
             variantId = c.str(d?.variantId),
             displayName = c.str(d?.displayName),
-            fluxCapacitors = c.int(d?.fluxCapacitors),
-            fluxVents = c.int(d?.fluxVents),
             tags = c.strList(d?.tags),
-            hullMods = c.strSet(d?.hullMods),
             permaMods = c.strSet(d?.permaMods),
             sMods = c.strSet(d?.sMods),
             sModdedBuiltIns = c.strSet(d?.sModdedBuiltIns),
             suppressedMods = c.strSet(d?.suppressedMods),
+            moduleVariants = c.map(d?.moduleVariants) { c.nested { sync(c, it) } },
             wings = c.strList(d?.wings),
+            hullMods = c.strSet(d?.hullMods),
             weaponGroups = c.list(d?.weaponGroups, WeaponGroupCode),
-            moduleVariants = c.map(d?.moduleVariants) { c.nested { sync(c, it) } }
+            fluxCapacitors = c.int(d?.fluxCapacitors),
+            fluxVents = c.int(d?.fluxVents)
         )
 
     override fun defaultMods(data: DataVariant.ParsedVariantData): ModHeader =
