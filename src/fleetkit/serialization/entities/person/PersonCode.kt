@@ -32,15 +32,14 @@ object PersonCode : EntityFormat<DataPerson.ParsedPersonData> {
     override fun defaultMods(data: DataPerson.ParsedPersonData): ModHeader =
         ModHeader(PersonUtils.getAllSourceModsFromPerson(data).map { ModVersionData(it.id, it.name, it.version) })
 
-    /** If [mods] is null, it will automatically be generated */
     override fun encodeToString(data: DataPerson.ParsedPersonData, withPrepend: Boolean, mods: ModHeader?): String {
-        val mods = mods ?: defaultMods(data)
         val output = super.encodeToString(data, withPrepend = false, mods)
         if (!withPrepend || output.isEmpty()) {
             return output
         } else {
             val readable = "${data.first}${if (data.last.isNotEmpty()) " " + data.last else ""}" // Add skill count maybe?
-            return "$readable | ${mods.describe()}\n$output"
+            val modDescription = mods?.let { " | " + it.describe() } ?: ""
+            return "$readable$modDescription\n$output"
         }
     }
 

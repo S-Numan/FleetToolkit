@@ -30,9 +30,7 @@ object MemberCode : EntityFormat<DataMember.ParsedMemberData> {
     override fun defaultMods(data: DataMember.ParsedMemberData): ModHeader =
         ModHeader(MemberUtils.getAllSourceModsFromMember(data).map { ModVersionData(it.id, it.name, it.version) })
 
-    /** If [mods] is null, it will automatically be generated */
     override fun encodeToString(data: DataMember.ParsedMemberData, withPrepend: Boolean, mods: ModHeader?): String {
-        val mods = mods ?: defaultMods(data)
         val output = super.encodeToString(data, withPrepend = false, mods)
         if (!withPrepend || output.isEmpty()) {
             return output
@@ -58,8 +56,8 @@ object MemberCode : EntityFormat<DataMember.ParsedMemberData> {
                     hullName
                 )
             }
-
-            return "$readable | ${mods.describe()}\n$output"
+            val modDescription = mods?.let { " | " + it.describe() } ?: ""
+            return "$readable$modDescription\n$output"
         }
     }
     fun encodeToString(member: FleetMemberAPI, withPrepend: Boolean = true) =

@@ -4,9 +4,9 @@ package fleetkit.serialization.core
 interface EntityFormat<T : ConvertibleToEntity<*>> : Format<T> {
 
     // The plain versions must use the same layout, so they go through the mod header too.
-    override fun encodeToString(data: T): String = encodeToString(data, true, null)
+    override fun encodeToString(data: T): String = encodeToString(data, true, defaultMods(data))
     override fun decodeFromString(code: String): T? = decodeFromStringWithMods(code)?.data
-    override fun encodeToBytes(data: T): ByteArray = encodeToBytes(data, null)
+    override fun encodeToBytes(data: T): ByteArray = encodeToBytes(data, defaultMods(data))
     override fun decodeFromBytes(bytes: ByteArray): T? = decodeFromBytesWithMods(bytes)?.data
 
     /**
@@ -20,7 +20,7 @@ interface EntityFormat<T : ConvertibleToEntity<*>> : Format<T> {
      * @param withPrepend Add a description line for the user, a line break, then the code. Safe to paste back into [decodeFromString].
      * @param mods to embed the game version and required mods.
      */
-    fun encodeToString(data: T, withPrepend: Boolean = true, mods: ModHeader? = null): String {
+    fun encodeToString(data: T, withPrepend: Boolean = true, mods: ModHeader? = defaultMods(data)): String {
         val output = encodeStringWith(data) { it.optModHeader(mods) }
         return if (output.isNotEmpty() && withPrepend && mods != null)
             data.javaClass.simpleName + " " + mods.describe() + "\n" + output
@@ -29,7 +29,7 @@ interface EntityFormat<T : ConvertibleToEntity<*>> : Format<T> {
     }
 
     /** Raw bytes with [mods] embedded. if [mods] is null, [defaultMods] is used. Empty array on failure. */
-    fun encodeToBytes(data: T, mods: ModHeader?): ByteArray {
+    fun encodeToBytes(data: T, mods: ModHeader? = defaultMods(data)): ByteArray {
         val m = mods ?: defaultMods(data)
         return encodeBytesWith(data) { it.optModHeader(m) }
     }

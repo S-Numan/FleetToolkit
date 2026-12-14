@@ -31,9 +31,7 @@ object FleetCode : EntityFormat<DataFleet.ParsedFleetData> {
     override fun defaultMods(data: DataFleet.ParsedFleetData): ModHeader =
         ModHeader(FleetUtils.getAllSourceModsFromFleet(data).map { ModVersionData(it.id, it.name, it.version) })
 
-    /** If [mods] is null, it will automatically be generated */
     override fun encodeToString(data: DataFleet.ParsedFleetData, withPrepend: Boolean, mods: ModHeader?): String {
-        val mods = mods ?: defaultMods(data)
         val output = super.encodeToString(data, withPrepend = false, mods)
         if (!withPrepend || output.isEmpty()) {
             return output
@@ -46,7 +44,8 @@ object FleetCode : EntityFormat<DataFleet.ParsedFleetData> {
             val fleetName = data.fleetName ?: "Fleet"
             val readable = FTTxt.txt("fleet_summary", fleetName, dp?.toInt(), data.members.size)
 
-            return "$readable | ${mods.describe()}\n$output"
+            val modDescription = mods?.let { " | " + it.describe() } ?: ""
+            return "$readable$modDescription\n$output"
         }
     }
     fun encodeToString(data: FleetDataAPI, withPrepend: Boolean = true) =

@@ -19,12 +19,17 @@ object CodeRegistry {
         check(all.map { it.typeId }.toSet().size == all.size) { "Duplicate Format typeId" }
     }
 
-    /** Returns the last non-blank line, trimmed, intended to keep only the trailing Base64 code. */
     private val WS = Regex("\\s+")
+
+    /** Characters a code can contain. This includes the marker and the standard Base64 alphabet. */
+    private fun isCodeChar(ch: Char): Boolean =
+        ch == MARKER || ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch == '+' || ch == '/'
+
+    /** Returns the code from pasted text. Gets the last word of the last non-blank line, without any of the surrounding stuff*/
     fun clean(code: String): String =
         code.lines().lastOrNull { it.isNotBlank() }
             ?.trim()?.split(WS)?.last()
-            ?.trim('`', '"', '\'', '<', '>') ?: ""
+            ?.trim { !isCodeChar(it) } ?: ""
 
     /** Returns the matching format, or null unless the text starts with MARKER followed by a known type id. */
     fun identify(code: String): EntityFormat<*>? {
