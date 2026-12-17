@@ -1,3 +1,7 @@
+# 2.2.0
+- Fixed the fleet screen filter not working.
+- Updated how strings are compressed again.
+
 # 2.1.0
 - Fixed autofit logic pricing issues, tarrifs being applied twice for example. Most notable in survival mode.
 - Fixed autofit logic being able to buy weapons and wings from non-accessible military markets.
