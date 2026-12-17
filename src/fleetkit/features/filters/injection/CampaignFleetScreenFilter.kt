@@ -44,12 +44,18 @@ internal class CampaignFleetScreenFilter : EveryFrameScript {
         if (filterPanel == null || prevFleetPanel !== fleetPanel) {
             val fleetSidePanel = InternalReflectionMisc.getFleetSidePanel(fleetTab) ?: return
 
-            //If an existing filter still holds the old fleet panel, replace it with a new one.
-            fleetSidePanel.childrenCopy2
+            val existing = fleetSidePanel.childrenCopy2
                 .filter { (it as? CustomPanelAPI)?.plugin is FleetFilterPanel }
-                .forEach { fleetSidePanel.removeComponent(it) }
 
-            filterPanel = FleetFilterPanel(20f, fleetTab, fleetSidePanel)
+            val current = filterPanel
+            if (current != null && existing.any { (it as CustomPanelAPI).plugin === current }) {
+                //Reuse it if possible.
+                current.switchFleetTab(fleetTab)
+            } else {
+                existing.forEach { fleetSidePanel.removeComponent(it) }
+                filterPanel = FleetFilterPanel(20f, fleetTab, fleetSidePanel)
+            }
+
             prevFleetPanel = fleetPanel
         }
     }
