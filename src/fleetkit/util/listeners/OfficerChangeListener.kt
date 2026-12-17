@@ -1,109 +1,100 @@
 package fleetkit.util.listeners
 
+import com.fs.starfarer.api.GameState
 import com.fs.starfarer.api.Global
-import com.fs.starfarer.api.campaign.CoreUITabId
 import com.fs.starfarer.api.characters.PersonAPI
 import com.fs.starfarer.api.fleet.FleetMemberAPI
-import org.magiclib.util.api.getActualCurrentTab
-import org.magiclib.util.reflection.boxed.BoxedFleetTab
+import java.util.WeakHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
+data class OfficerChange(
+    val member: FleetMemberAPI,
+    val previous: PersonAPI?,
+    val current: PersonAPI?,
+    /** True when the member was not in the fleet on the previous poll. */
+    val newMember: Boolean
+)
+
 fun interface OfficerChangeListener {
-    fun onOfficerAssignmentChanged(change: OfficerChangeTracker.OfficerChange)
+    fun onOfficerAssignmentChanged(change: OfficerChange)
 }
 
 object OfficerChangeEvents {
     private val listeners = CopyOnWriteArrayList<OfficerChangeListener>()
-    fun getListeners(): List<OfficerChangeListener> = listeners.toList()
+    private val log = Global.getLogger(OfficerChangeEvents::class.java)
 
-    fun addListener(listener: OfficerChangeListener) {
-        listeners += listener
+    fun addListener(listener: OfficerChangeListener) { listeners.addIfAbsent(listener) }
+    fun removeListener(listener: OfficerChangeListener) { listeners.remove(listener) }
+    fun removeListenerOfClass(clazz: Class<out OfficerChangeListener>) { listeners.removeAll { clazz.isInstance(it) } }
+    fun hasListener(listener: OfficerChangeListener) = listener in listeners
+    fun hasListenerOfClass(clazz: Class<out OfficerChangeListener>) = listeners.any { clazz.isInstance(it) }
+
+    /** Call from ModPlugin.onNewGame/onGameLoad as this object outlives a save. */
+    internal fun clearAll() = listeners.clear()
+
+    internal fun notify(change: OfficerChange) {
+        for (listener in listeners) {
+            try {
+                listener.onOfficerAssignmentChanged(change)
+            } catch (e: Exception) {
+                log.error("Officer change listener ${listener.javaClass.name} failed", e)
+            }
+        }
     }
 
-    fun removeListener(listener: OfficerChangeListener) {
-        listeners -= listener
-    }
-
-    fun removeListenerOfClass(clazz: Class<out OfficerChangeListener>) {
-        listeners.removeAll { clazz.isInstance(it) }
-    }
-
-    fun hasListener(listener: OfficerChangeListener): Boolean {
-        return listener in listeners
-    }
-
-    fun hasListenerOfClass(clazz: Class<out OfficerChangeListener>): Boolean {
-        return listeners.any { clazz.isInstance(it) }
-    }
-
-    internal fun clearAll() {
-        listeners.clear()
-    }
-
-    fun notify(change: OfficerChangeTracker.OfficerChange) =
-        listeners.forEach { it.onOfficerAssignmentChanged(change) }
-
-    fun notify(changes: Iterable<OfficerChangeTracker.OfficerChange>) {
-        changes.forEach { notify(it) }
-    }
+    internal fun notify(changes: Iterable<OfficerChange>) = changes.forEach(::notify)
 }
 
-class OfficerChangeTracker {
-    data class OfficerChange(
-        val member: FleetMemberAPI,
-        val previous: PersonAPI?,
-        val current: PersonAPI?,
-        val newMember: Boolean // Is true if this officer change was activated by a new member being added to the fleet, otherwise false.
-    )
+internal class OfficerChangeTracker {
+    /** Last captain seen on a member and the poll it was last seen on. */
+    private class Seen(var captain: PersonAPI?, var tick: Long)
 
-    private val lastAssignments = mutableMapOf<String, PersonAPI?>()
+    private val seen = WeakHashMap<FleetMemberAPI, Seen>()
+    private var tick = 0L
 
-    private val changed = mutableListOf<OfficerChange>()
+    /** When true, the next poll that runs in the campaign records a baseline and reports nothing. */
+    private var baselinePending = true
 
-    private var justPickedUpMember = false
+    fun getChangedAssignments(members: List<FleetMemberAPI>): List<OfficerChange> {
+        if (Global.getCurrentState() != GameState.CAMPAIGN) return emptyList()
 
-    fun getChangedAssignments(): List<OfficerChange> {
-        val fleet = Global.getSector()?.playerFleet ?: return emptyList()
-        if (fleet.fleetData == null) return emptyList()
+        val now = ++tick
+        val recordingBaseline = baselinePending
+        baselinePending = false
+        var changed: MutableList<OfficerChange>? = null
 
-        changed.clear()
-
-        for (member in fleet.fleetData.membersListCopy) {
-            if (member == null) continue
-
+        for (member in members) {
             val current = member.captain
-            val previous = lastAssignments[member.id]
+            val entry = seen[member]
 
-            if (previous !== current) {
-                val currentIsDefault = current?.isDefault != false
-                val previousIsNull = previous == null
-                val previousIsDefault = previous?.isDefault != false
-
-                if (!(currentIsDefault && previousIsDefault)) {
-                    if (!justPickedUpMember)
-                        changed.add(OfficerChange(member, previous, current, previousIsNull))
-                }
+            if (entry == null) {
+                seen[member] = Seen(current, now)
+                if (recordingBaseline || current.isDefaultOrNull()) continue
+                (changed ?: mutableListOf<OfficerChange>().also { changed = it })
+                    .add(OfficerChange(member, null, current, newMember = true))
+                continue
             }
 
-            lastAssignments[member.id] = current
+            val wasPresent = entry.tick == now - 1
+            entry.tick = now
+
+            val previous = entry.captain
+            if (previous === current) continue
+            entry.captain = current
+            if (previous.isDefaultOrNull() && current.isDefaultOrNull()) continue
+
+            (changed ?: mutableListOf<OfficerChange>().also { changed = it })
+                .add(OfficerChange(member, previous, current, newMember = !wasPresent))
         }
 
-        val currentIds = HashSet<String>(fleet.fleetData.membersListCopy.size)
-        for (member in fleet.fleetData.membersListCopy) {
-            currentIds.add(member.id)
-        }
-        lastAssignments.keys.retainAll(currentIds)
-
-        // Picking up and putting down a member in the fleet screen would be considered an officer change by default, this prevents that
-        if (Global.getSector()?.campaignUI?.getActualCurrentTab() == CoreUITabId.FLEET)
-            justPickedUpMember = BoxedFleetTab.get()?.getPickedUpMember() != null
-
-        return changed
+        return changed ?: emptyList()
     }
 
     fun reset() {
-        lastAssignments.clear()
-        changed.clear()
-        getChangedAssignments()
+        seen.clear()
+        tick = 0L
+        baselinePending = true
     }
+
+    private fun PersonAPI?.isDefaultOrNull() = this == null || isDefault
 }

@@ -3,6 +3,7 @@ package fleetkit.serialization.entities.fleet.sic
 import fleetkit.serialization.core.Codec
 import fleetkit.serialization.core.Format
 import fleetkit.serialization.entities.person.PersonCode
+import fleetkit.serialization.entities.variant.VariantCode
 
 object SecondInCommandCode : Format<DataSecondInCommand.SecondInCommandData> {
     override val typeId = 'S'

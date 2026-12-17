@@ -165,10 +165,10 @@ class ShipDirectory(
             hullVariantId = setVariantID ?: makeVariantID(inputVariant)
         }
 
-        val comp = VariantCode.encode(DataVariant.getVariantDataFromVariant(variantToSave, settings), withPrepend = false)
+        val comp = VariantCode.encodeToString(DataVariant.getVariantDataFromVariant(variantToSave, settings), withPrepend = false)
 
         //Ensures end result is readable, and uses the saved version of the variant to guarantee consistency across game restarts.
-        val parsedVariant = comp.takeIf { it.isNotEmpty() }?.let { VariantCode.decode(it) }
+        val parsedVariant = comp.takeIf { it.isNotEmpty() }?.let { VariantCode.decodeFromString(it) }
         if (parsedVariant == null) {
             DisplayMessage.showError("Failed to save variant", "Failed to extract variant data from comp string after just saving: $comp")
             return ""
@@ -230,7 +230,7 @@ class ShipDirectory(
         val data = shipEntry.variantData.copy(variantId = variantID)
         val variant = shipEntry.getVariant()?.apply { hullVariantId = variantID }
 
-        val comp = VariantCode.encode(data, withPrepend = false)
+        val comp = VariantCode.encodeToString(data, withPrepend = false)
 
         val shipPath = "${shipEntry.path.substringBefore("/")}/${data.variantId}"
 

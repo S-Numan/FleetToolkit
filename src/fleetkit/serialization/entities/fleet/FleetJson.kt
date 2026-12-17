@@ -280,15 +280,14 @@ object FleetJson {
                 fleetJson.put("idleOfficers", JSONArray(idleOfficers))
         }
 
-        if (data.fleetName != null) {
+        if (data.fleetName != null)
             fleetJson.put("fleetName", data.fleetName)
 
-            if (data.secondInCommandData != null && Global.getSettings().modManager.isModEnabled("second_in_command"))
-                saveSecondInCommandData(data.secondInCommandData, fleetJson)
+        if (data.secondInCommandData != null && Global.getSettings().modManager.isModEnabled("second_in_command"))
+            saveSecondInCommandData(data.secondInCommandData, fleetJson)
 
-            if (data.factionID != null)
-                fleetJson.put("factionID", data.factionID)
-        }
+        if (data.factionID != null)
+            fleetJson.put("factionID", data.factionID)
 
         val memKeysJSON = JSONObject()
 

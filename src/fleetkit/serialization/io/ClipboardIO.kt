@@ -54,22 +54,27 @@ object ClipboardIO {
         shift: Boolean = false,
         settings: VariantSettings = VariantSettings()
     ): Boolean {
-        val settings = settings.apply {
-            includeDefaultJSON = true
-            excludeTagsWithID += FTVariables.DEFAULT_EXCLUDE_TAGS_ON_VARIANT_COPY
-        }
-
-        val dataVariant = DataVariant.filterParsedVariantData(variant, settings)//.copy(variantId = VariantUtils.makeVariantID(variant.hullId, variant.displayName))
-
-        if (dataVariant.tags.contains(FTVariables.NO_COPY_TAG) || MagicLookup.getHullSpec(dataVariant.hullId)?.hasTag(FTVariables.NO_COPY_TAG) == true) {
+        if (variant.tags.contains(FTVariables.NO_COPY_TAG) || MagicLookup.getHullSpec(variant.hullId)?.hasTag(FTVariables.NO_COPY_TAG) == true) {
             DisplayMessage.showMessage(FTTxt.txt("no_copy_no_copy_tag"), Color.YELLOW)
             return false
         }
 
+        val settings = settings.copy(
+            includeDefaultJSON = true,
+            excludeTagsWithID = FTVariables.DEFAULT_EXCLUDE_TAGS_ON_VARIANT_COPY.toMutableSet()
+        )
+
+        val dataVariant = DataVariant.filterParsedVariantData(variant, settings)//.copy(variantId = VariantUtils.makeVariantID(variant.hullId, variant.displayName))
+
         if (!shift) {
             val comp = dataVariant.toCode()
-            ClipboardUtil.setClipboardText(comp)
-            DisplayMessage.showMessage(FTTxt.txt("variant_copied_to_clipboard_compressed"))
+            if (comp.isNotEmpty()) {
+                ClipboardUtil.setClipboardText(comp)
+                DisplayMessage.showMessage(FTTxt.txt("variant_copied_to_clipboard_compressed"))
+            } else {
+                DisplayMessage.showMessage(FTTxt.txt("copied_to_clipboard_fail"))
+                return false
+            }
         } else {
             val json = VariantJson.saveVariantToJson(
                 dataVariant, settings
@@ -104,20 +109,25 @@ object ClipboardIO {
         shift: Boolean = false,
         settings: PersonSettings? = null
     ): Boolean {
+        if (person.tags.contains(FTVariables.NO_COPY_TAG)) {
+            DisplayMessage.showMessage(FTTxt.txt("no_copy_no_copy_tag"), Color.YELLOW)
+            return false
+        }
+
         val dataPerson = if (settings != null)
             DataPerson.filterParsedPersonData(person, settings)
         else
             person
 
-        if (dataPerson.tags.contains(FTVariables.NO_COPY_TAG)) {
-            DisplayMessage.showMessage(FTTxt.txt("no_copy_no_copy_tag"), Color.YELLOW)
-            return false
-        }
-
         if (!shift) {
             val comp = dataPerson.toCode()
-            ClipboardUtil.setClipboardText(comp)
-            DisplayMessage.showMessage(FTTxt.txt("officer_copied_to_clipboard_compressed"))
+            if (comp.isNotEmpty()) {
+                ClipboardUtil.setClipboardText(comp)
+                DisplayMessage.showMessage(FTTxt.txt("officer_copied_to_clipboard_compressed"))
+            } else {
+                DisplayMessage.showMessage(FTTxt.txt("copied_to_clipboard_fail"))
+                return false
+            }
         } else {
             val json = PersonJson.savePersonToJson(dataPerson)
             ClipboardUtil.setClipboardText(json.toString(4))
@@ -145,20 +155,25 @@ object ClipboardIO {
         shift: Boolean = false,
         settings: MemberSettings? = null
     ): Boolean {
+        if (member.variantData != null && (member.variantData.tags.contains(FTVariables.NO_COPY_TAG) || MagicLookup.getHullSpec(member.variantData.hullId)?.hasTag(FTVariables.NO_COPY_TAG) == true)) {
+            DisplayMessage.showMessage(FTTxt.txt("no_copy_no_copy_tag"), Color.YELLOW)
+            return false
+        }
+
         val dataMember = if (settings != null)
             DataMember.filterParsedMemberData(member, settings)
         else
             member
 
-        if (dataMember.variantData != null && (dataMember.variantData.tags.contains(FTVariables.NO_COPY_TAG) || MagicLookup.getHullSpec(dataMember.variantData.hullId)?.hasTag(FTVariables.NO_COPY_TAG) == true)) {
-            DisplayMessage.showMessage(FTTxt.txt("no_copy_no_copy_tag"), Color.YELLOW)
-            return false
-        }
-
         if (!shift) {
             val comp = dataMember.toCode()
-            ClipboardUtil.setClipboardText(comp)
-            DisplayMessage.showMessage(FTTxt.txt("member_copied_to_clipboard_compressed"))
+            if (comp.isNotEmpty()) {
+                ClipboardUtil.setClipboardText(comp)
+                DisplayMessage.showMessage(FTTxt.txt("member_copied_to_clipboard_compressed"))
+            } else {
+                DisplayMessage.showMessage(FTTxt.txt("copied_to_clipboard_fail"))
+                return false
+            }
         } else {
             val json = MemberJson.saveMemberToJson(dataMember)
             ClipboardUtil.setClipboardText(json.toString(4))
@@ -192,8 +207,13 @@ object ClipboardIO {
 
         if (!shift) {
             val comp = dataFleet.toCode()
-            ClipboardUtil.setClipboardText(comp)
-            DisplayMessage.showMessage(FTTxt.txt("copied_entire_fleet_to_clipboard_compressed"))
+            if (comp.isNotEmpty()) {
+                ClipboardUtil.setClipboardText(comp)
+                DisplayMessage.showMessage(FTTxt.txt("copied_entire_fleet_to_clipboard_compressed"))
+            } else {
+                DisplayMessage.showMessage(FTTxt.txt("copied_to_clipboard_fail"))
+                return false
+            }
         } else {
             val json = FleetJson.saveFleetToJson(dataFleet)
             ClipboardUtil.setClipboardText(json.toString(4))

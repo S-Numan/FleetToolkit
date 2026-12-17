@@ -18,7 +18,7 @@ object DataSecondInCommand {
     )
 
     data class SecondInCommandOfficerData(
-        var person: DataPerson.ParsedPersonData,
+        var person: DataPerson.ParsedPersonData, // Ideally this should be a val instead of var, but I am lazy.
         val aptitudeId: String,
         val skillPoints: Int,
         val experiencePoints: Float,
@@ -62,7 +62,7 @@ object DataSecondInCommand {
                 return@forEach
             }
 
-            sicOfficer.activeSkillIDs.forEach { skillId ->
+            for (skillId in sicOfficer.activeSkillIDs) {
                 if (SCSpecStore.getSkillSpec(skillId) == null) {
                     missing.skillIds.add(skillId)
                     sicData.officers.remove(sicOfficer)

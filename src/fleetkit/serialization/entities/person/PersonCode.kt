@@ -29,19 +29,20 @@ object PersonCode : EntityFormat<DataPerson.ParsedPersonData> {
         points = c.int(d?.points),
         memKeys = c.map(d?.memKeys) { c.any(it) }
     )
-    /** If [mods] is null, it will automatically be generated */
-    override fun encode(data: DataPerson.ParsedPersonData, withPrepend: Boolean, mods: ModHeader?): String {
-        val mods = mods ?: ModHeader(PersonUtils.getAllSourceModsFromPerson(data).map { ModVersionData(it.id, it.name, it.version) })
-        val output = super.encode(data, withPrepend = false, mods)
-        if (!withPrepend) {
+    override fun defaultMods(data: DataPerson.ParsedPersonData): ModHeader =
+        ModHeader(PersonUtils.getAllSourceModsFromPerson(data).map { ModVersionData(it.id, it.name, it.version) })
+
+    override fun encodeToString(data: DataPerson.ParsedPersonData, withPrepend: Boolean, mods: ModHeader?): String {
+        val output = super.encodeToString(data, withPrepend = false, mods)
+        if (!withPrepend || output.isEmpty()) {
             return output
         } else {
             val readable = "${data.first}${if (data.last.isNotEmpty()) " " + data.last else ""}" // Add skill count maybe?
-            return "$readable | ${mods.describe()}\n$output"
+            val modDescription = mods?.let { " | " + it.describe() } ?: ""
+            return "$readable$modDescription\n$output"
         }
     }
 
-    fun encode(person: PersonAPI, withPrepend: Boolean = true) =
-        encode(DataPerson.getPersonDataFromPerson(person), withPrepend)
-
+    fun encodeToString(person: PersonAPI, withPrepend: Boolean = true) =
+        encodeToString(DataPerson.getPersonDataFromPerson(person), withPrepend)
 }

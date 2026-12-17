@@ -28,7 +28,7 @@ internal class FTPlayerAutofitDelegate(
     private val ship: ShipAPI,
     private val coreUI: CoreUIAPI,
     private val shipDisplay: UIPanelAPI
-) : AutofitPlugin.AutofitPluginDelegate {
+) : FTAutofitDelegate {
 
     private val fighters = ArrayList<FighterPickerDialog.o>()
     private val weapons = ArrayList<WeaponPickerDialog.o>()
@@ -69,7 +69,7 @@ internal class FTPlayerAutofitDelegate(
 
     override fun getAvailableFighters(): List<AutofitPlugin.AvailableFighter> = fighters.toList()
 
-    fun addAvailableWeapon(weaponSpec: WeaponSpecAPI, count: Int, cargo: CargoAPI, submarket: SubmarketAPI?) {
+    override fun addAvailableWeapon(weaponSpec: WeaponSpecAPI, count: Int, cargo: CargoAPI, submarket: SubmarketAPI?) {
         if (submarket != null && !isBuyable(submarket, CargoAPI.CargoItemType.WEAPONS, weaponSpec.weaponId)) return
 
         val entry = WeaponPickerDialog.o(
@@ -90,7 +90,7 @@ internal class FTPlayerAutofitDelegate(
         }
     }
 
-    fun addAvailableFighter(fighterSpec: FighterWingSpecAPI, count: Int, cargo: CargoAPI, submarket: SubmarketAPI?) {
+    override fun addAvailableFighter(fighterSpec: FighterWingSpecAPI, count: Int, cargo: CargoAPI, submarket: SubmarketAPI?) {
         if (submarket != null && !isBuyable(submarket, CargoAPI.CargoItemType.FIGHTER_CHIP, fighterSpec.id)) return
 
         val entry = FighterPickerDialog.o(

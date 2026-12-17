@@ -6,15 +6,16 @@ import fleetkit.serialization.content.ModVersionData
 import fleetkit.serialization.core.Codec
 import fleetkit.serialization.core.EntityFormat
 import fleetkit.serialization.core.ModHeader
+import fleetkit.serialization.entities.legacy.MemberCodeV1
 import fleetkit.serialization.entities.person.PersonCode
 import fleetkit.serialization.entities.variant.VariantCode
 import fleetkit.util.api.MemberUtils
 import org.magiclib.util.MagicLookup
 
-// Composite: embeds VariantFormat and PersonFormat. Bump this version whenever either changes.
 object MemberCode : EntityFormat<DataMember.ParsedMemberData> {
     override val typeId = 'm'
-    override val version = 1
+    override val version = 2
+    override val legacy = listOf(MemberCodeV1) // version 1 layout, frozen
     override fun sync(c: Codec, d: DataMember.ParsedMemberData?) = DataMember.ParsedMemberData(
         variantData = c.opt(d?.variantData, VariantCode),
         personData = c.opt(d?.personData, PersonCode),
@@ -25,11 +26,13 @@ object MemberCode : EntityFormat<DataMember.ParsedMemberData> {
         isFlagship = c.bool(d?.isFlagship),
         id = c.optStr(d?.id)
     )
-    /** If [mods] is null, it will automatically be generated */
-    override fun encode(data: DataMember.ParsedMemberData, withPrepend: Boolean, mods: ModHeader?): String {
-        val mods = mods ?: ModHeader(MemberUtils.getAllSourceModsFromMember(data).map { ModVersionData(it.id, it.name, it.version) })
-        val output = super.encode(data, withPrepend = false, mods)
-        if (!withPrepend) {
+
+    override fun defaultMods(data: DataMember.ParsedMemberData): ModHeader =
+        ModHeader(MemberUtils.getAllSourceModsFromMember(data).map { ModVersionData(it.id, it.name, it.version) })
+
+    override fun encodeToString(data: DataMember.ParsedMemberData, withPrepend: Boolean, mods: ModHeader?): String {
+        val output = super.encodeToString(data, withPrepend = false, mods)
+        if (!withPrepend || output.isEmpty()) {
             return output
         } else {
             val shipName = data.shipName
@@ -53,10 +56,10 @@ object MemberCode : EntityFormat<DataMember.ParsedMemberData> {
                     hullName
                 )
             }
-
-            return "$readable | ${mods.describe()}\n$output"
+            val modDescription = mods?.let { " | " + it.describe() } ?: ""
+            return "$readable$modDescription\n$output"
         }
     }
-    fun encode(member: FleetMemberAPI, withPrepend: Boolean = true) =
-        encode(DataMember.getMemberDataFromMember(member), withPrepend)
+    fun encodeToString(member: FleetMemberAPI, withPrepend: Boolean = true) =
+        encodeToString(DataMember.getMemberDataFromMember(member), withPrepend)
 }

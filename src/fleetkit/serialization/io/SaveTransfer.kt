@@ -744,7 +744,7 @@ object SaveTransfer {
             val saveTransferStations = sector.persistentData["${FTVariables.PREFIX}_SaveTransferStations"] as? MutableSet<String>
             saveTransferStations?.forEach {
                 val entity = Global.getSector().getEntityById(it)
-                entity.containingLocation.removeEntity(entity)
+                entity?.containingLocation?.removeEntity(entity) ?: Global.getLogger(this.javaClass).warn("Failed to remove save transfer station?")
             }
             sector.persistentData.remove("${FTVariables.PREFIX}_SaveTransferStations")
 

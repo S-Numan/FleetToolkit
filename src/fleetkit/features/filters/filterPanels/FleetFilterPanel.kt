@@ -25,7 +25,7 @@ import org.magiclib.util.reflection.boxed.BoxedFleetTab
 
 class FleetFilterPanel(
     height: Float,
-    private val fleetTab: BoxedFleetTab,
+    private var fleetTab: BoxedFleetTab,
     private val fleetSidePanel: UIPanelAPI
 ) : BaseFilterPanel(
     width = fleetSidePanel.childrenCopy2.minByOrNull { it.x }?.width ?: 32f,
@@ -95,6 +95,14 @@ class FleetFilterPanel(
 
     val lowestChild = fleetSidePanel.findChildWithMethod("createStoryPointsLabel")
     val wideChild = fleetSidePanel.childrenCopy2.minByOrNull { it.x }
+
+    //Point this panel to a new fleet tab
+    fun switchFleetTab(newFleetTab: BoxedFleetTab) {
+        fleetTab = newFleetTab
+        textField.enabled = true
+        resetText()
+    }
+
     override fun advance(amount: Float) {
 
         try {
@@ -113,7 +121,8 @@ class FleetFilterPanel(
         if (textField.hasFocus() || !textField.enabled) {
             if (textField.text != defaultText) { // On focus
                 //Unfocus textField if mouse is inside fleetPanel
-                if (Global.getSettings().mouseX > fleetTab.fleetPanel.x) {
+                val fleetPanelX = fleetTab.fleetPanel?.x ?: 0f
+                if (Global.getSettings().mouseX > fleetPanelX) {
                     if (textField.enabled && textField.hasFocus()) {
                         //ReflectionMisc.updateFleetPanelContents()
                         textField.safeInvoke("releaseFocus", null)
@@ -185,9 +194,9 @@ class FleetFilterPanel(
     }
 
     private fun filterFleetGrid() {
-        if (textField.text.isBlank() || textField.text == defaultText) return
+        if (textField.text.isBlank() || textField.text == defaultText || fleetTab.fleetPanel == null) return
 
-        val fleetGrid = fleetTab.fleetPanel.findChildWithMethod("removeItem") ?: return
+        val fleetGrid = fleetTab.fleetPanel!!.findChildWithMethod("removeItem") ?: return
 
         @Suppress("UNCHECKED_CAST")
         val items = fleetGrid.safeInvoke("getItems") as? List<UIPanelAPI?> ?: return

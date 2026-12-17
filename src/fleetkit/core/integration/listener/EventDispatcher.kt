@@ -37,6 +37,7 @@ import fleetkit.util.listeners.OfficerChangeEvents
 import fleetkit.util.listeners.OfficerChangeTracker
 import org.lazywizard.console.Console
 import org.magiclib.util.MagicIncompatibleHullmods
+import org.magiclib.util.api.getActualCurrentTab
 import org.magiclib.util.taskscheduler.CombatTaskScheduler
 import org.magiclib.util.taskscheduler.SectorTaskScheduler
 
@@ -233,11 +234,12 @@ internal class EventDispatcher : EveryFrameScript {
     private var lastDevMode: Boolean = false
 
     override fun advance(amount: Float) {
-        if (Global.getSector()!!.isPaused) {
-            val officerChanges = officerTracker.getChangedAssignments()
+        val members = Global.getSector().playerFleet?.fleetData?.membersListCopy
+        if (members != null) {
+            val officerChanges = officerTracker.getChangedAssignments(members)
             OfficerChangeEvents.notify(officerChanges)
 
-            val memberChanges = memberTracker.getChangedMembers()
+            val memberChanges = memberTracker.getChangedMembers(members)
             MemberChangeEvents.notify(memberChanges)
         }
 

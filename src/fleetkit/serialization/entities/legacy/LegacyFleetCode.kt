@@ -1,6 +1,6 @@
 @file:Suppress("DEPRECATION")
 
-package fleetkit.serialization.entities.fleet
+package fleetkit.serialization.entities.legacy
 
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.campaign.CampaignFleetAPI
@@ -9,14 +9,13 @@ import fleetkit.core.util.DisplayMessage.showError
 import fleetkit.core.util.FTTxt
 import fleetkit.serialization.content.MissingContent
 import fleetkit.serialization.content.ModVersionData
+import fleetkit.serialization.entities.fleet.DataFleet
 import fleetkit.serialization.entities.fleet.DataFleet.createCampaignFleetFromData
 import fleetkit.serialization.entities.fleet.DataFleet.getFleetDataFromFleet
+import fleetkit.serialization.entities.fleet.FleetSettings
 import fleetkit.serialization.entities.fleet.sic.DataSecondInCommand
-import fleetkit.serialization.entities.fleet.sic.LegacySecondInCommandCode
 import fleetkit.serialization.entities.member.DataMember
-import fleetkit.serialization.entities.member.LegacyMemberCode
 import fleetkit.serialization.entities.person.DataPerson
-import fleetkit.serialization.entities.person.LegacyPersonCode
 import fleetkit.serialization.io.CodeImporter.fieldSep
 import fleetkit.serialization.io.CodeImporter.fleetSep1
 import fleetkit.serialization.io.CodeImporter.fleetSep2

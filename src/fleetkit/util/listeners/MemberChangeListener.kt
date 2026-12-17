@@ -1,100 +1,94 @@
 package fleetkit.util.listeners
 
+import com.fs.starfarer.api.GameState
 import com.fs.starfarer.api.Global
+import com.fs.starfarer.api.campaign.CoreUITabId
 import com.fs.starfarer.api.fleet.FleetMemberAPI
+import org.magiclib.util.api.getActualCurrentTab
+import org.magiclib.util.reflection.boxed.BoxedFleetTab
 import java.util.concurrent.CopyOnWriteArrayList
 
+enum class MemberChangeType { ADDED, REMOVED }
+
+data class MemberChange(val member: FleetMemberAPI, val type: MemberChangeType)
+
 fun interface MemberChangeListener {
-    fun onFleetMemberChanged(change: MemberChangeTracker.MemberChange)
+    fun onFleetMemberChanged(change: MemberChange)
 }
 
 object MemberChangeEvents {
     private val listeners = CopyOnWriteArrayList<MemberChangeListener>()
-    fun getListeners(): List<MemberChangeListener> = listeners.toList()
+    private val log = Global.getLogger(MemberChangeEvents::class.java)
 
-    fun addListener(listener: MemberChangeListener) {
-        listeners += listener
+    //fun getListeners(): List<MemberChangeListener> = listeners.toList()
+    fun addListener(listener: MemberChangeListener) { listeners.addIfAbsent(listener) }
+    fun removeListener(listener: MemberChangeListener) { listeners.remove(listener) }
+    fun removeListenerOfClass(clazz: Class<out MemberChangeListener>) { listeners.removeAll { clazz.isInstance(it) } }
+    fun hasListener(listener: MemberChangeListener) = listener in listeners
+    fun hasListenerOfClass(clazz: Class<out MemberChangeListener>) = listeners.any { clazz.isInstance(it) }
+
+    /** Call from ModPlugin.onNewGame/onGameLoad as this object outlives a save. */
+    internal fun clearAll() = listeners.clear()
+
+    internal fun notify(change: MemberChange) {
+        for (listener in listeners) {
+            try {
+                listener.onFleetMemberChanged(change)
+            } catch (e: Exception) {
+                log.error("Member change listener ${listener.javaClass.name} failed", e)
+            }
+        }
     }
 
-    fun removeListener(listener: MemberChangeListener) {
-        listeners -= listener
-    }
-
-    fun removeListenerOfClass(clazz: Class<out MemberChangeListener>) {
-        listeners.removeAll { clazz.isInstance(it) }
-    }
-
-    fun hasListener(listener: MemberChangeListener): Boolean {
-        return listener in listeners
-    }
-
-    fun hasListenerOfClass(clazz: Class<out MemberChangeListener>): Boolean {
-        return listeners.any { clazz.isInstance(it) }
-    }
-
-    internal fun clearAll() {
-        listeners.clear()
-    }
-
-    fun notify(change: MemberChangeTracker.MemberChange) =
-        listeners.forEach { it.onFleetMemberChanged(change) }
-
-    fun notify(changes: Iterable<MemberChangeTracker.MemberChange>) {
-        changes.forEach { notify(it) }
-    }
+    internal fun notify(changes: Iterable<MemberChange>) = changes.forEach(::notify)
 }
 
-class MemberChangeTracker {
-    data class MemberChange(
-        val member: FleetMemberAPI,
-        val type: ChangeType
-    )
+internal class MemberChangeTracker {
+    private var lastMembers: Set<FleetMemberAPI> = emptySet()
 
-    enum class ChangeType {
-        ADDED,
-        REMOVED
-    }
+    /** When true, the next poll that runs in the campaign records a baseline and reports nothing. */
+    private var baselinePending = true
 
-    private val lastMembers = mutableMapOf<String, FleetMemberAPI>()
+    fun getChangedMembers(members: List<FleetMemberAPI>): List<MemberChange> {
+        if (Global.getCurrentState() != GameState.CAMPAIGN) return emptyList()
 
-    private val changed = mutableListOf<MemberChange>()
+        val held = heldOnFleetScreen()?.takeIf { it !in members }// The fleet screen removes a picked-up ship from FleetData, so keep counting it in that situation.
 
-    fun getChangedMembers(): List<MemberChange> {
-        val fleet = Global.getSector()?.playerFleet ?: return emptyList()
-        val data = fleet.fleetData ?: return emptyList()
-
-        changed.clear()
-
-        val currentMembers = data.membersListCopy
-        val currentIds = HashSet<String>()
-
-        for (member in currentMembers) {
-            currentIds.add(member.id)
-
-            if (!lastMembers.containsKey(member.id)) {
-                changed.add(MemberChange(member, ChangeType.ADDED))
+        if (baselinePending) {
+            baselinePending = false
+            lastMembers = HashSet<FleetMemberAPI>(members.size + 1).apply {
+                addAll(members)
+                held?.let(::add)
             }
-
-            lastMembers[member.id] = member
+            return emptyList()
         }
 
-        val removed = lastMembers.keys.filter { it !in currentIds }
+        // Same size and every member already known means no change.
+        if (members.size + (if (held != null) 1 else 0) == lastMembers.size &&
+            (held == null || held in lastMembers) &&
+            members.all { it in lastMembers }
+        ) return emptyList()
 
-        for (id in removed) {
-            val oldMember = lastMembers[id]
-            if (oldMember != null) {
-                changed.add(MemberChange(oldMember, ChangeType.REMOVED))
-            }
+        val current = HashSet<FleetMemberAPI>(members.size + 1)
+        current.addAll(members)
+        held?.let(current::add)
+
+        val previous = lastMembers
+        lastMembers = current
+        return buildList {
+            current.filterNot(previous::contains).mapTo(this) { MemberChange(it, MemberChangeType.ADDED) }
+            previous.filterNot(current::contains).mapTo(this) { MemberChange(it, MemberChangeType.REMOVED) }
         }
-
-        lastMembers.keys.retainAll(currentIds)
-
-        return changed
     }
 
     fun reset() {
-        lastMembers.clear()
-        changed.clear()
-        getChangedMembers()
+        lastMembers = emptySet()
+        baselinePending = true
+    }
+
+    private fun heldOnFleetScreen(): FleetMemberAPI? {
+        val ui = Global.getSector().campaignUI ?: return null
+        if (ui.getActualCurrentTab() != CoreUITabId.FLEET) return null
+        return BoxedFleetTab.get()?.getPickedUpMember()
     }
 }

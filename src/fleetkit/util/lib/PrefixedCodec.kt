@@ -2,7 +2,7 @@ package fleetkit.util.lib
 
 // This might be a little over-engineered
 
-object PrefixedCodec {
+internal object PrefixedCodec {
     init {
         registerDefaults()
     }

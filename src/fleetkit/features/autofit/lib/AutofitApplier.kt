@@ -9,6 +9,7 @@ import com.fs.starfarer.api.combat.ShipAPI
 import com.fs.starfarer.api.combat.ShipVariantAPI
 import com.fs.starfarer.api.fleet.FleetMemberAPI
 import com.fs.starfarer.api.loading.VariantSource
+import com.fs.starfarer.api.plugins.AutofitPlugin
 import com.fs.starfarer.api.plugins.impl.CoreAutofitPlugin
 import com.fs.starfarer.api.ui.UIPanelAPI
 import com.fs.starfarer.api.util.Misc
@@ -42,7 +43,8 @@ internal object AutofitApplier {
         allowStorage: Boolean = true,
         allowMarket: Boolean = true,
         allowBlackMarket: Boolean = true,
-        applySMods: Boolean = false
+        applySMods: Boolean = false,
+        forceAutofit: Boolean = FTSettings.forceAutofit
     ) {
         val baseVariantContainsModules = baseVariant.getModules().keys.isNotEmpty()
         var appliedSMods = false
@@ -52,7 +54,7 @@ internal object AutofitApplier {
             try {
                 val result = fitVariant(
                     baseVariant, loadout, fleetMember, ship, shipDisplay,
-                    allowCargo, allowStorage, allowMarket, allowBlackMarket, applySMods
+                    allowCargo, allowStorage, allowMarket, allowBlackMarket, applySMods, forceAutofit
                 )
                 aborted = result == null
                 appliedSMods = result == true
@@ -82,7 +84,8 @@ internal object AutofitApplier {
         allowStorage: Boolean,
         allowMarket: Boolean,
         allowBlackMarket: Boolean,
-        applySMods: Boolean
+        applySMods: Boolean,
+        forceAutofit: Boolean
     ): Boolean? {
         baseVariant.source = VariantSource.REFIT
 
@@ -106,7 +109,7 @@ internal object AutofitApplier {
             random = Random()
             setChecked(CoreAutofitPlugin.STRIP, false) // Stripping is done manually below
         }
-        val stripBeforeFit = readFleetSettings(fleetMember.fleetData?.fleet, auto)
+        val stripBeforeFit = readFleetSettings(fleetMember.fleetData?.fleet, auto, forceAutofit)
 
         // Strip first so the removed items return to cargo and are available to the autofit plugin, and so a forced autofit doesn't erase what is currently on the ship.
         stripVariant(baseVariant, loadout, auto, delegate, stripBeforeFit)
@@ -115,7 +118,7 @@ internal object AutofitApplier {
             stripVariant(baseModule, loadoutModule, auto, delegate, stripBeforeFit)
         }
 
-        if (FTSettings.forceAutofit) {
+        if (forceAutofit) {
             replaceVariantWithVariant(baseVariant, loadout, false, FTSettings.dontForceClearDMods, FTSettings.dontForceClearSMods)
             return false
         }
@@ -138,20 +141,20 @@ internal object AutofitApplier {
     }
 
     /** Applies fleet-memory overrides to [auto] and returns whether the ship should be stripped first. */
-    private fun readFleetSettings(fleet: CampaignFleetAPI?, auto: CoreAutofitPlugin): Boolean {
+    internal fun readFleetSettings(fleet: CampaignFleetAPI?, auto: CoreAutofitPlugin, forceAutofit: Boolean): Boolean {
         val memory = fleet?.memoryWithoutUpdate ?: return true
         if (memory.contains(MEM_UPGRADE_WEAPONS))
             auto.setChecked(CoreAutofitPlugin.UPGRADE, memory.getBoolean(MEM_UPGRADE_WEAPONS))
-        if (memory.contains(MEM_STRIP_BEFORE_AUTOFIT) && !FTSettings.forceAutofit)
+        if (memory.contains(MEM_STRIP_BEFORE_AUTOFIT) && !forceAutofit)
             return memory.getBoolean(MEM_STRIP_BEFORE_AUTOFIT)
         return true
     }
 
-    private fun stripVariant(
+    internal fun stripVariant(
         variant: ShipVariantAPI,
         variantTo: ShipVariantAPI,
         auto: CoreAutofitPlugin,
-        delegate: FTPlayerAutofitDelegate,
+        delegate: AutofitPlugin.AutofitPluginDelegate,
         strip: Boolean
     ) {
         if (strip) {
@@ -173,8 +176,8 @@ internal object AutofitApplier {
         variant.numFluxVents = 0
     }
 
-    private fun collectAvailableItems(
-        delegate: FTPlayerAutofitDelegate,
+    internal fun collectAvailableItems(
+        delegate: FTAutofitDelegate,
         sector: SectorAPI,
         coreUI: com.fs.starfarer.api.campaign.CoreUIAPI,
         allowCargo: Boolean,
@@ -207,7 +210,7 @@ internal object AutofitApplier {
     }
 
     /** Returns true if s-mods were applied. sModHandlerTemp validates everything up front. */
-    private fun applyRequestedSMods(ship: ShipAPI, baseVariant: ShipVariantAPI, loadout: ShipVariantAPI, market: MarketAPI?): Boolean {
+    internal fun applyRequestedSMods(ship: ShipAPI, baseVariant: ShipVariantAPI, loadout: ShipVariantAPI, market: MarketAPI?): Boolean {
         val (sModsToApply, bonusXpToGrant) = sModHandlerTemp(ship, baseVariant, loadout, market)
         if (sModsToApply.isEmpty()) return false
 
@@ -228,11 +231,11 @@ internal object AutofitApplier {
      *
      * Note: this clears and refits module hullmods/vents/caps regardless of the "strip before autofit" setting.
      */
-    private fun fitModuleHullmods(
+    internal fun fitModuleHullmods(
         baseVariant: ShipVariantAPI,
         loadout: ShipVariantAPI,
         auto: CoreAutofitPlugin,
-        delegate: FTPlayerAutofitDelegate
+        delegate: AutofitPlugin.AutofitPluginDelegate
     ) {
         loadout.getModules().forEach { (slot, loadoutModule) ->
             val baseModule = baseVariant.getModuleVariant(slot) ?: return@forEach

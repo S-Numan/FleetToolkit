@@ -38,28 +38,22 @@ internal class CampaignFleetScreenFilter : EveryFrameScript {
         }
 
         val fleetTab = BoxedFleetTab.get() ?: return
-        val fleetPanel = fleetTab.fleetPanel
+        val fleetPanel = fleetTab.fleetPanel ?: return
 
-        //On fleet panel appearing
-        if (filterPanel == null) {
+        //On the fleet panel first appearing or being replaced (e.g. switching between buy and sell, re-opening the fleet panel, etc)
+        if (filterPanel == null || prevFleetPanel !== fleetPanel) {
             val fleetSidePanel = InternalReflectionMisc.getFleetSidePanel(fleetTab) ?: return
 
-            filterPanel = FleetFilterPanel(20f, fleetTab, fleetSidePanel)
-        }
+            val existing = fleetSidePanel.childrenCopy2
+                .filter { (it as? CustomPanelAPI)?.plugin is FleetFilterPanel }
 
-        //On fleet panel change
-        if (prevFleetPanel !== fleetPanel) {
-            if (filterPanel == null) return
-            filterPanel!!.resetText()
-
-            val fleetSidePanel = InternalReflectionMisc.getFleetSidePanel(fleetTab) ?: return
-            //If the FilterPanel is not in fleetSidePanel
-            val currentFilterPanel = fleetSidePanel.childrenCopy2.find { (it as? CustomPanelAPI)?.plugin as? FleetFilterPanel != null }
-            if (currentFilterPanel == null) {
-                //Remake and add it!
-                filterPanel = FleetFilterPanel(20f, fleetTab, fleetSidePanel)
+            val current = filterPanel
+            if (current != null && existing.any { (it as CustomPanelAPI).plugin === current }) {
+                //Reuse it if possible.
+                current.switchFleetTab(fleetTab)
             } else {
-
+                existing.forEach { fleetSidePanel.removeComponent(it) }
+                filterPanel = FleetFilterPanel(20f, fleetTab, fleetSidePanel)
             }
 
             prevFleetPanel = fleetPanel

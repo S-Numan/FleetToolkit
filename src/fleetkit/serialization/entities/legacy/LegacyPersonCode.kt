@@ -1,4 +1,4 @@
-package fleetkit.serialization.entities.person
+package fleetkit.serialization.entities.legacy
 
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.characters.FullName
@@ -7,8 +7,10 @@ import fleetkit.core.util.DisplayMessage.showError
 import fleetkit.core.util.FTTxt
 import fleetkit.serialization.content.MissingContent
 import fleetkit.serialization.content.ModVersionData
+import fleetkit.serialization.entities.person.DataPerson
 import fleetkit.serialization.entities.person.DataPerson.buildPersonFull
 import fleetkit.serialization.entities.person.DataPerson.getPersonDataFromPerson
+import fleetkit.serialization.entities.person.PersonSettings
 import fleetkit.serialization.io.CodeImporter.fieldSep
 import fleetkit.serialization.io.CodeImporter.joinSep
 import fleetkit.serialization.io.CodeImporter.memKeyJoinSep
