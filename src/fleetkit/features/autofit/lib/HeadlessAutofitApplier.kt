@@ -79,8 +79,8 @@ internal object HeadlessAutofitApplier {
                 random = Random()
                 setChecked(CoreAutofitPlugin.STRIP, false) // Stripping is done manually below
             }
-            val stripBeforeFit = AutofitApplier.readFleetSettings(member.fleetData?.fleet, auto, forceAutofit) // TODO: decide whether this should be done inside the refit screen. These toggles are from the refit screen.
-
+            val stripBeforeFit = true
+            
             changed = true
             AutofitApplier.stripVariant(working, loadout, auto, delegate, stripBeforeFit)
             working.getModules().forEach { (slot, module) ->
